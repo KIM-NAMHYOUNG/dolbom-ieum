@@ -9,3 +9,4 @@ web/dist/
 eval/stt/audio/
 eval/reports/*.local.md
 .DS_Store
+.cache/

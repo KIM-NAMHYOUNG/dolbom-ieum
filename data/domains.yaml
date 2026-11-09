@@ -1,0 +1,127 @@
+# 척도 항목은 숫자가 클수록 상태가 나쁘다. 그래서 increase 규칙은 악화를, decrease 규칙은 횟수가 줄어든 것을 뜻한다.
+# questions는 v0.1에서 적힌 순서대로 묻는다.
+domains:
+  - id: meal
+    label: 식사
+    adl: [ADL 식사하기, IADL 식사 준비]
+    questions:
+      - 오늘 아침은 드셨어요? 뭘 드셨어요?
+      - 요즘 하루에 몇 끼 정도 드세요?
+      - 입맛은 평소랑 비슷하세요?
+    items:
+      - {kind: count, key: meals_per_day, label: 하루 끼니 수, unit: 끼, min: 0, max: 3}
+      - {kind: choice, key: appetite, label: 입맛, options: [평소보다 적음, 평소와 같음, 평소보다 많음]}
+    rules:
+      - {kind: decrease, id: meal-fewer-meals, item: meals_per_day, sessions: 2, severity: watch}
+      - {kind: event, id: meal-low-appetite, item: appetite, equals: 평소보다 적음, occurrences: 2, severity: watch}
+
+  - id: medication
+    label: 복약
+    adl: [IADL 약 복용 관리]
+    questions:
+      - 오늘 드셔야 할 약은 챙겨 드셨어요?
+      - 요즘 약 드시는 걸 깜빡하신 적이 있으세요?
+      - 약 드시고 불편하신 건 없으셨어요?
+    items:
+      - {kind: bool, key: missed_dose, label: 약을 거름}
+    rules:
+      - {kind: event, id: medication-missed, item: missed_dose, equals: true, occurrences: 2, severity: warning}
+
+  - id: mobility
+    label: 이동·활동
+    adl: [ADL 이동, ADL 보행, IADL 외출]
+    questions:
+      - 지난번 통화 이후로 바깥에 몇 번 나가셨어요?
+      - 걸으실 때 불편한 데는 없으세요?
+      - 요즘 집 안에서 다니실 때는 어떠세요?
+    items:
+      - {kind: count, key: outings, label: 외출 횟수, unit: 회, min: 0, max: 14}
+      - {kind: scale, key: walking_difficulty, label: 걷기 어려움, min: 1, max: 3, anchors: {1: 혼자 잘 걸음, 2: 조금 불편함, 3: 도움이 필요함}}
+    rules:
+      - {kind: decrease, id: mobility-fewer-outings, item: outings, sessions: 2, severity: watch}
+      - {kind: increase, id: mobility-walking-worse, item: walking_difficulty, sessions: 2, severity: warning}
+
+  - id: pain
+    label: 통증
+    adl: []
+    questions:
+      - 요즘 아프신 데는 없으세요?
+      - 아프신 게 지난번보다 어떠세요?
+      - 아파서 하시기 어려운 일이 있으세요?
+    items:
+      - {kind: scale, key: pain_level, label: 통증 정도, min: 0, max: 3, anchors: {0: 없음, 1: 조금, 2: 꽤 아픔, 3: 많이 아픔}}
+    rules:
+      - {kind: increase, id: pain-worse, item: pain_level, sessions: 2, severity: warning}
+
+  - id: mood
+    label: 기분
+    adl: []
+    questions:
+      - 요즘 기분은 어떠세요?
+      - 혼자 계실 때 적적하지는 않으세요?
+      - 요즘 즐거우셨던 일이 있으세요?
+    items:
+      - {kind: scale, key: mood, label: 기분, min: 1, max: 3, anchors: {1: 좋음, 2: 보통, 3: 우울하거나 힘듦}}
+      - {kind: bool, key: lonely, label: 외로움을 말함}
+    rules:
+      - {kind: increase, id: mood-worse, item: mood, sessions: 2, severity: watch}
+      - {kind: event, id: mood-lonely, item: lonely, equals: true, occurrences: 2, severity: watch}
+
+  - id: sleep
+    label: 수면
+    adl: []
+    questions:
+      - 어젯밤에는 잘 주무셨어요?
+      - 밤에 자다가 자주 깨세요?
+    items:
+      - {kind: scale, key: sleep_quality, label: 수면, min: 1, max: 3, anchors: {1: 잘 잠, 2: 보통, 3: 잘 못 잠}}
+    rules:
+      - {kind: increase, id: sleep-worse, item: sleep_quality, sessions: 2, severity: watch}
+
+  - id: hygiene
+    label: 위생
+    adl: [ADL 목욕, ADL 몸단장, ADL 화장실 사용]
+    questions:
+      - 요즘 씻으실 때 불편한 건 없으세요?
+      - 화장실 다니실 때는 괜찮으세요?
+    items:
+      - {kind: bool, key: bathing_difficulty, label: 씻기 어려움}
+    rules:
+      - {kind: event, id: hygiene-difficulty, item: bathing_difficulty, equals: true, occurrences: 2, severity: watch}
+
+  - id: housework
+    label: 가사
+    adl: [IADL 청소, IADL 빨래, IADL 장보기]
+    questions:
+      - 청소나 빨래는 하실 만하세요?
+      - 장 보러 가시는 건 어떠세요?
+    items:
+      - {kind: bool, key: needs_help, label: 집안일에 도움이 필요함}
+    rules:
+      - {kind: event, id: housework-needs-help, item: needs_help, equals: true, occurrences: 2, severity: watch}
+
+  - id: service_use
+    label: 서비스 이용
+    adl: []
+    questions:
+      - 이번 주에 도시락이나 요양보호사 선생님은 잘 오셨어요?
+      - 받으시는 서비스는 마음에 드세요?
+    items:
+      - {kind: bool, key: service_received, label: 연계 서비스를 받음}
+      - {kind: scale, key: dissatisfaction, label: 서비스 불만족, min: 1, max: 3, anchors: {1: 만족, 2: 보통, 3: 불만족}}
+    rules:
+      - {kind: event, id: service-missed, item: service_received, equals: false, occurrences: 2, severity: warning}
+      - {kind: increase, id: service-dissatisfied, item: dissatisfaction, sessions: 2, severity: watch}
+
+  - id: fall_safety
+    label: 낙상·안전
+    adl: [ADL 이동]
+    questions:
+      - 지난번 통화 이후로 넘어지신 적은 없으세요?
+      - 넘어질 뻔하신 적은 있으세요?
+    items:
+      - {kind: bool, key: fell, label: 넘어짐}
+      - {kind: bool, key: near_fall, label: 넘어질 뻔함}
+    rules:
+      - {kind: event, id: fall-occurred, item: fell, equals: true, occurrences: 1, severity: warning}
+      - {kind: event, id: fall-near-miss, item: near_fall, equals: true, occurrences: 2, severity: watch}

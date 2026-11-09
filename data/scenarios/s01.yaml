@@ -1,0 +1,18 @@
+# 시나리오 카드. 어르신 시뮬레이터가 이 카드대로 말한다.
+# 점수용 정답은 이 카드가 아니라, 시뮬레이터 대화를 파일로 고정한 뒤 사람이 붙인다 (계획서 검증 기준).
+id: s01
+client_id: c001
+title: 입맛이 줄고 넘어질 뻔한 어르신
+persona: |
+  80대 초반 여성. 혼자 산다. 말이 느리고 대답이 짧다. 강원도 말투가 조금 섞인다.
+  묻는 말에만 답하고, 먼저 길게 이야기하지 않는다.
+reveal:
+  - {domain: meal, item: meals_per_day, value: 2, period: today, say_like: 아침은 걸렀어. 입맛이 없드래요.}
+  - {domain: meal, item: appetite, value: 평소보다 적음, period: since_last, say_like: 요새 밥맛이 영 없어.}
+  - {domain: medication, item: missed_dose, value: false, period: today, say_like: 약은 아까 먹었지.}
+  - {domain: fall_safety, item: near_fall, value: true, period: since_last, say_like: 그저께 문턱에 걸려서 넘어질 뻔했어.}
+  - {domain: fall_safety, item: fell, value: false, period: since_last, say_like: 넘어지진 않았고.}
+  - {domain: service_use, item: service_received, value: true, period: since_last, say_like: 도시락은 잘 와.}
+withhold:
+  - mood
+  - sleep

@@ -1,0 +1,26 @@
+{
+  "client": {
+    "id": "c001",
+    "alias": "어르신 A",
+    "age_band": "80대 초반",
+    "living": "혼자 거주, 강원 읍면 지역 단독주택 (가상)",
+    "baseline_adl": {
+      "이동": "실내 독립, 외출 시 지팡이 사용",
+      "식사": "독립",
+      "목욕": "주 1회 요양보호사 도움"
+    }
+  },
+  "goals": [
+    "하루 세 끼를 규칙적으로 먹는다",
+    "넘어지지 않고 집 안팎을 다닌다",
+    "혈압약을 빠짐없이 먹는다"
+  ],
+  "services": [
+    {"kind": "식사 배달", "provider": "가상 복지관 A", "per_week": 3},
+    {"kind": "방문 요양", "provider": "가상 재가센터 B", "per_week": 2}
+  ],
+  "medications": [
+    {"name": "혈압약 (가상)", "schedule": "아침 식후 1회"}
+  ],
+  "focus_domains": ["meal", "medication", "fall_safety", "mobility"]
+}

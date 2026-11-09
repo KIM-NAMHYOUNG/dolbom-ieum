@@ -16,9 +16,15 @@ async function checkResponse(response: Response): Promise<Response> {
   return response;
 }
 
+const DEVICE_ERRORS: Record<string, string> = {
+  NotAllowedError: "마이크 사용이 허용되지 않았습니다. 브라우저 설정에서 마이크를 허용해 주세요.",
+  NotFoundError: "마이크를 찾지 못했습니다. 태블릿 마이크가 켜져 있는지 확인해 주세요.",
+  NotReadableError: "다른 앱이 마이크를 쓰고 있습니다. 그 앱을 닫고 다시 눌러 주세요.",
+};
+
 export function errorMessage(error: unknown): string {
-  if (error instanceof DOMException && error.name === "NotAllowedError") {
-    return "마이크 사용이 허용되지 않았습니다. 브라우저 설정에서 마이크를 허용해 주세요.";
+  if (error instanceof DOMException) {
+    return DEVICE_ERRORS[error.name] ?? "마이크를 쓸 수 없습니다. 다시 눌러 주세요.";
   }
   if (error instanceof TypeError) {
     return "인터넷이나 서버에 연결되지 않았습니다. 연결을 확인하고 다시 눌러 주세요.";

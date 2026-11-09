@@ -28,8 +28,7 @@ def main() -> None:
                 messages=[
                     {"role": "user", "content": "안녕하세요."},
                     {"role": "assistant", "content": "오늘 아침은 드셨어요?"},
-                    {"role": "user", "content": "네, 밥하고 국을 먹었어요."},
-                    {"role": "user", "content": "약도 챙겨 먹었는데, 어젯밤에는 자다가 두 번 깼어요."},
+                    {"role": "user", "content": "네, 밥하고 국을 먹었어요. 약도 챙겨 먹었는데, 어젯밤에는 자다가 두 번 깼어요."},
                 ],
             )
             elapsed = (perf_counter() - started) * 1000

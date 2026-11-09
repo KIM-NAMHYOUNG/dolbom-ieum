@@ -13,25 +13,11 @@ def load_registry(path: Path) -> Registry:
     payload = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(payload, dict) or "domains" not in payload:
         raise ValueError("Registry must contain a domains list")
-    # Pydantic coerces numeric event values to bool; preserve the YAML scalar type.
-    if isinstance(payload["domains"], list):
-        for source in payload["domains"]:
-            if not isinstance(source, dict) or not isinstance(source.get("rules"), list):
-                continue
-            for rule in source["rules"]:
-                if (
-                    isinstance(rule, dict) and rule.get("kind") == "event"
-                    and not isinstance(rule.get("equals"), (bool, str))
-                ):
-                    raise ValueError(
-                        f"Domain {source.get('id')}, rule {rule.get('id')}: equals must be bool or str"
-                    )
     domains = TypeAdapter(list[DomainSpec]).validate_python(payload["domains"])
     registry: Registry = {}
     for domain in domains:
         if domain.id in registry:
-            rule_ids = ", ".join(rule.id for rule in domain.rules) or "<none>"
-            raise ValueError(f"Domain {domain.id}, rule {rule_ids}: duplicate domain")
+            raise ValueError(f"Domain {domain.id}: duplicate domain")
         items = {item.key: item for item in domain.items}
         for rule in domain.rules:
             if rule.item not in items:
@@ -49,7 +35,7 @@ def load_registry(path: Path) -> Registry:
     missing = set(DomainId) - registry.keys()
     if missing:
         names = ", ".join(sorted(missing))
-        raise ValueError(f"Domain {names}, rule <none>: missing domain")
+        raise ValueError(f"Missing domains: {names}")
     return registry
 
 

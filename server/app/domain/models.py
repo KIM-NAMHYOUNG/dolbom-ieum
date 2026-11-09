@@ -4,7 +4,7 @@ from datetime import date, datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr
 
 
 class Strict(BaseModel):
@@ -126,7 +126,7 @@ class EventRule(Strict):
     kind: Literal["event"] = "event"
     id: str
     item: str
-    equals: bool | str
+    equals: StrictBool | StrictStr
     occurrences: int = Field(ge=1)
     severity: Severity
 

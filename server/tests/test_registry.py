@@ -33,20 +33,20 @@ def test_rule_cannot_reference_missing_item(tmp_path):
 
 def test_missing_domain(tmp_path):
     path = write_registry(tmp_path, lambda domains: domains.pop())
-    with pytest.raises(ValueError, match="Domain fall_safety, rule <none>: missing domain"):
+    with pytest.raises(ValueError, match="Missing domains: fall_safety"):
         load_registry(path)
 
 
 def test_duplicate_domain(tmp_path):
     path = write_registry(tmp_path, lambda domains: domains.append(domains[0]))
-    with pytest.raises(ValueError, match="Domain meal, rule meal-fewer-meals, meal-low-appetite: duplicate"):
+    with pytest.raises(ValueError, match="Domain meal: duplicate domain"):
         load_registry(path)
 
 
 @pytest.mark.parametrize("domain_index, rule_index, value, message", [
     (1, 0, "true", "Domain medication, rule medication-missed"),
-    (1, 0, 1, "Domain medication, rule medication-missed"),
-    (1, 0, None, "Domain medication, rule medication-missed"),
+    (1, 0, 1, "equals"),
+    (1, 0, None, "equals"),
     (0, 1, "없는 선택", "Domain meal, rule meal-low-appetite"),
     (0, 1, True, "Domain meal, rule meal-low-appetite"),
 ])

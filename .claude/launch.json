@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dolbom-server-fake",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "DEV_NO_AUTH=1 STT_PROVIDER=fake TTS_PROVIDER=fake uv run uvicorn app.main:app --app-dir server --port 8000"],
+      "port": 8000
+    }
+  ]
+}

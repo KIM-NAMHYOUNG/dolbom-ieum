@@ -4,7 +4,6 @@ version = "0.0.1"
 description = "돌봄이음: 통합돌봄 어르신 음성 안부와 담당자 모니터링 기록 초안"
 requires-python = ">=3.12"
 dependencies = [
-    "anthropic>=2.6.0",
     "fastapi>=0.162.2",
     "openai>=3.46.0",
     "pydantic>=2.14.3",

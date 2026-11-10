@@ -1,6 +1,8 @@
 import secrets
 from contextlib import asynccontextmanager
 from pathlib import Path
+from datetime import datetime, timezone
+from uuid import uuid4
 from time import perf_counter
 
 from fastapi import FastAPI, HTTPException, Request, UploadFile
@@ -9,7 +11,14 @@ from fastapi.security import HTTPBasic
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
-from app.domain.registry import load_plan, load_registry
+from app.api import router
+from app.dialogue.phrasing import LLMPhraser, TemplatePhraser
+from app.dialogue.service import CheckinService
+from app.domain.registry import load_registry
+from app.io.llm import LLM, build_llm
+from app.safety.emergency import Lexicon
+from app.safety.output_guard import OutputGuard
+from app.store import Store
 from app.io import stt, tts
 from app.settings import Settings
 
@@ -21,7 +30,7 @@ class SpeechRequest(BaseModel):
     text: str = Field(min_length=1, max_length=300)
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, llm: LLM | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(application: FastAPI):
         config = settings if settings is not None else Settings.from_env()
@@ -35,10 +44,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise ValueError("OPENAI_API_KEY is required for the openai provider")
         application.state.settings = config
         application.state.registry = load_registry(PROJECT_ROOT / "data" / "domains.yaml")
-        application.state.plan = load_plan(PROJECT_ROOT / "data" / "plans" / "c001.json")
+        data = PROJECT_ROOT / "data"
+        lexicon = Lexicon.load(data / "safety" / "lexicon.yaml")
+        guard = OutputGuard.load(data / "safety" / "output_guard.yaml")
+        dialogue_prompt = (data / "prompts" / "dialogue_system.md").read_text(encoding="utf-8")
+        extract_prompt = (data / "prompts" / "extract_system.md").read_text(encoding="utf-8")
+        language_model = llm if llm is not None else build_llm(config)
+        template = TemplatePhraser(lexicon)
+        phraser = (LLMPhraser(language_model, guard, template, dialogue_prompt)
+                   if language_model is not None else template)
+        application.state.store = Store.load(data / "plans")
+        application.state.service = CheckinService(
+            application.state.store, application.state.registry, lexicon, phraser,
+            language_model, extract_prompt, config.max_silences,
+            lambda: datetime.now(timezone.utc), lambda: str(uuid4()),
+        )
         yield
 
     application = FastAPI(title="돌봄이음", lifespan=lifespan)
+    application.include_router(router)
     basic = HTTPBasic(auto_error=False)
 
     @application.middleware("http")
@@ -64,7 +88,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @application.get("/api/health")
     def health(request: Request):
         config: Settings = request.app.state.settings
-        return {"ok": True, "stt": config.stt_provider, "tts": config.tts_provider}
+        return {"ok": True, "stt": config.stt_provider, "tts": config.tts_provider, "llm": config.llm_provider}
 
     @application.post("/api/voice/transcribe")
     async def transcribe(request: Request, audio: UploadFile):

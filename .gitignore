@@ -10,3 +10,4 @@ eval/stt/audio/
 eval/reports/*.local.md
 .DS_Store
 .cache/
+eval/runs/

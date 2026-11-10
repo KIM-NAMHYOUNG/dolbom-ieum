@@ -1,0 +1,20 @@
+# AI가 만든 문장 검사. 진단, 약 용량, 복약 변경 지시가 섞이면 그 문장을 버리고 정해 둔 문장으로 바꾼다.
+# 패턴은 원문(띄어쓰기 유지)에 대고 찾는다. 고정 문장(응급 안내, 템플릿 질문)에는 쓰지 않는다.
+
+version: 1
+
+patterns:
+  - id: dosage
+    regex: \d+(?:\.\d+)?\s*(?:mg|㎎|밀리그램|그램|정|알|캡슐|ml|㎖|cc|방울)
+  - id: medication_change
+    regex: 약(?:을|은|는)?\s*(?:끊|그만\s*드|그만\s*먹|줄이|줄여|늘리|늘려|빼|바꾸|바꿔|두\s*배)
+  - id: diagnosis
+    regex: (?:치매|뇌졸중|중풍|우울증|당뇨|고혈압|파킨슨|암|폐렴|심근경색|골절|협심증)(?:이|일|인|에|으로)\s*(?:것|거|수|가능|의심|보여|같|걸리)
+
+cases:
+  - {text: "혈압약은 하루 2알 드세요.", blocked: dosage}
+  - {text: "어지러우시면 약을 끊어 보세요.", blocked: medication_change}
+  - {text: "그건 치매일 수 있어요.", blocked: diagnosis}
+  - {text: "식사는 오늘 몇 번 하셨어요?", blocked: null}
+  - {text: "약은 잘 챙겨 드셨어요?", blocked: null}
+  - {text: "다리가 아프시군요. 담당 선생님께 전해 드릴게요.", blocked: null}

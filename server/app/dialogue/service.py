@@ -57,13 +57,21 @@ class CheckinService:
             "extraction_note": record.extraction_note,
         }
 
-    def _apply(self, record: SessionRecord, actions):
+    def _speak(self, turns: list[Turn], actions) -> list[tuple[Turn, str]]:
+        spoken: list[tuple[Turn, str]] = []
         for action in actions:
             if isinstance(action, Say):
-                phrased = self.phraser.phrase(action, record.session.turns)
-                self._turn(record, Speaker.AI, phrased.text)
-                record.phrasing_sources[record.session.turns[-1].index] = phrased.source
-            elif isinstance(action, RaiseAlert):
+                phrased = self.phraser.phrase(action, [*turns, *(turn for turn, _ in spoken)])
+                spoken.append((Turn(index=len(turns) + len(spoken), speaker=Speaker.AI,
+                                    text=phrased.text, at=self.clock()), phrased.source))
+        return spoken
+
+    def _apply(self, record: SessionRecord, actions, spoken: list[tuple[Turn, str]]):
+        for turn, source in spoken:
+            record.session = record.session.model_copy(update={"turns": [*record.session.turns, turn]})
+            record.phrasing_sources[turn.index] = source
+        for action in actions:
+            if isinstance(action, RaiseAlert):
                 alert = Alert(
                     id=self.new_id(), client_id=record.session.client_id,
                     session_id=record.session.id, severity=action.severity, source=action.source,
@@ -83,16 +91,17 @@ class CheckinService:
         record.session = record.session.model_copy(update={"turns": [*record.session.turns, turn]})
 
     def start(self, client_id: str) -> SessionView:
+        if client_id not in self.store.plans:
+            raise UnknownClient(client_id)
+        agenda = tuple(machine.AgendaItem(d.id, d.questions[0]) for d in self.registry.values())
+        state, actions = machine.start(agenda)
+        record = SessionRecord(Session(
+            id=self.new_id(), client_id=client_id, state=SessionState.IN_PROGRESS,
+            started_at=self.clock(),
+        ), state, agenda)
+        spoken = self._speak([], actions)
         with self.store.lock:
-            if client_id not in self.store.plans:
-                raise UnknownClient(client_id)
-            agenda = tuple(machine.AgendaItem(d.id, d.questions[0]) for d in self.registry.values())
-            state, actions = machine.start(agenda)
-            record = SessionRecord(Session(
-                id=self.new_id(), client_id=client_id, state=SessionState.IN_PROGRESS,
-                started_at=self.clock(),
-            ), state, agenda)
-            self._apply(record, actions)
+            self._apply(record, actions, spoken)
             self.store.sessions[record.session.id] = record
             return self._view(record)
 
@@ -100,23 +109,34 @@ class CheckinService:
         text = text.strip()
         if not 1 <= len(text) <= 500:
             raise InvalidReply("Text must contain 1..500 characters after stripping")
-        with self.store.lock:
-            record = self._record(session_id)
-            state, actions = machine.step(record.dialogue, ElderSaid(
-                text, self.lexicon.match(text), self.lexicon.is_negative(text)
-            ), record.agenda, self.max_silences)
-            self._turn(record, Speaker.ELDER, text)
-            record.dialogue = state
-            self._apply(record, actions)
-            return self._view(record)
+        event = ElderSaid(text, self.lexicon.match(text), self.lexicon.is_negative(text))
+        record = self._locked_record(session_id)
+        with record.turn_lock:
+            with self.store.lock:
+                state, actions = machine.step(record.dialogue, event, record.agenda, self.max_silences)
+                self._turn(record, Speaker.ELDER, text)
+                record.dialogue = state
+                turns = record.session.turns
+            return self._finish(record, turns, actions)
 
     def no_response(self, session_id: str) -> SessionView:
+        record = self._locked_record(session_id)
+        with record.turn_lock:
+            with self.store.lock:
+                record.dialogue, actions = machine.step(
+                    record.dialogue, NoResponse(), record.agenda, self.max_silences
+                )
+                turns = record.session.turns
+            return self._finish(record, turns, actions)
+
+    def _locked_record(self, session_id: str) -> SessionRecord:
         with self.store.lock:
-            record = self._record(session_id)
-            record.dialogue, actions = machine.step(
-                record.dialogue, NoResponse(), record.agenda, self.max_silences
-            )
-            self._apply(record, actions)
+            return self._record(session_id)
+
+    def _finish(self, record: SessionRecord, turns: list[Turn], actions) -> SessionView:
+        spoken = self._speak(turns, actions)
+        with self.store.lock:
+            self._apply(record, actions, spoken)
             return self._view(record)
 
     def view(self, session_id: str) -> SessionView:

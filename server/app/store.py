@@ -22,6 +22,9 @@ class SessionRecord:
     extraction_note: str | None = None
     phrasing_sources: dict[int, str] = field(default_factory=dict)
     extracting: bool = False
+    # Serializes one session's turns while the store lock is released for LLM phrasing.
+    # Take it before Store.lock, never while holding Store.lock.
+    turn_lock: Lock = field(default_factory=Lock, repr=False, compare=False)
 
 
 class Store:

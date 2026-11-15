@@ -1,4 +1,4 @@
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, TimeoutError
 from datetime import datetime, timezone
 from itertools import count
 from pathlib import Path
@@ -14,12 +14,12 @@ from app.store import Store
 DATA = Path(__file__).resolve().parents[2] / "data"
 
 
-def make_service(llm=None):
+def make_service(llm=None, wrap_phraser=lambda phraser: phraser):
     lexicon = Lexicon.load(DATA / "safety" / "lexicon.yaml")
     ids = count(1)
     return CheckinService(
         Store.load(DATA / "plans"), load_registry(DATA / "domains.yaml"), lexicon,
-        TemplatePhraser(lexicon), llm, "추출 규칙", 2,
+        wrap_phraser(TemplatePhraser(lexicon)), llm, "추출 규칙", 2,
         lambda: datetime(2026, 11, 10, 0, 0, tzinfo=timezone.utc), lambda: f"id{next(ids)}",
     )
 
@@ -76,3 +76,52 @@ def test_concurrent_extraction_runs_once_and_pending_view_is_readable():
     final = service.view("id1")
     assert (final["extraction"], final["facts"], final["rejected_facts"], final["extraction_note"]) == ("done", [], 0, None)
     assert len(provider.requests) == 1
+
+
+class GatedPhraser:
+    def __init__(self, inner, gate_text):
+        self.inner = inner
+        self.gate_text = gate_text
+        self.entered = Event()
+        self.release = Event()
+
+    def phrase(self, say, turns):
+        if turns and turns[-1].text == self.gate_text and not self.release.is_set():
+            self.entered.set()
+            assert self.release.wait(5)
+        return self.inner.phrase(say, turns)
+
+
+def test_slow_phrasing_blocks_only_its_own_session():
+    gate = None
+
+    def wrap(phraser):
+        nonlocal gate
+        gate = GatedPhraser(phraser, "천천히 말할게")
+        return gate
+
+    service = make_service(wrap_phraser=wrap)
+    slow = service.start("c001")["id"]
+    service.reply(slow, "네")
+    other = service.start("c001")["id"]
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        first = executor.submit(service.reply, slow, "천천히 말할게")
+        try:
+            assert gate.entered.wait(5)
+            assert service.reply(other, "숨 못 쉬겠어")["state"] == "escalated"
+            assert service.view(slow)["turns"][-1]["text"] == "천천히 말할게"
+            second = executor.submit(service.reply, slow, "밥은 먹었어")
+            try:
+                second.result(timeout=0.2)
+                raise AssertionError("second reply to the same session ran before the first finished")
+            except TimeoutError:
+                pass
+        finally:
+            gate.release.set()
+        first.result(timeout=5)
+        second.result(timeout=5)
+    turns = service.view(slow)["turns"]
+    assert [(t["index"], t["speaker"]) for t in turns[3:]] == [
+        (3, "elder"), (4, "ai"), (5, "elder"), (6, "ai"),
+    ]
+    assert (turns[3]["text"], turns[5]["text"]) == ("천천히 말할게", "밥은 먹었어")

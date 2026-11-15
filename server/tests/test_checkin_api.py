@@ -1,0 +1,222 @@
+import json
+from datetime import datetime
+
+from fastapi.testclient import TestClient
+import pytest
+
+from app.io.llm import LLM, ScriptedProvider
+from app.main import create_app
+from app.settings import Settings
+
+AUTH = ("demo", "test")
+GREETING = "어르신, 안녕하세요. 돌봄이음이에요. 잠깐 안부 여쭤봐도 될까요?"
+QUESTIONS = [
+    "오늘 아침은 드셨어요? 뭘 드셨어요?", "오늘 드셔야 할 약은 챙겨 드셨어요?",
+    "지난번 통화 이후로 바깥에 몇 번 나가셨어요?", "요즘 아프신 데는 없으세요?",
+    "요즘 기분은 어떠세요?", "어젯밤에는 잘 주무셨어요?", "요즘 씻으실 때 불편한 건 없으세요?",
+    "청소나 빨래는 하실 만하세요?", "이번 주에 도시락이나 요양보호사 선생님은 잘 오셨어요?",
+    "지난번 통화 이후로 넘어지신 적은 없으세요?",
+]
+
+
+@pytest.fixture
+def client():
+    with TestClient(create_app(Settings(demo_passcode="test"))) as client:
+        client.auth = AUTH
+        yield client
+
+
+def start(client):
+    response = client.post("/api/sessions", json={"client_id": "c001"})
+    assert response.status_code == 200
+    return response.json()
+
+
+def reply(client, session_id, text="그냥 그래요"):
+    response = client.post(f"/api/sessions/{session_id}/reply", json={"text": text})
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_start_contract_and_offline_completion(client):
+    view = start(client)
+    session_id = view["id"]
+    assert set(view) == {"id", "client_id", "state", "started_at", "ended_at", "turns",
+                         "awaiting_reply", "alerts", "facts", "rejected_facts", "extraction", "extraction_note"}
+    assert view | {"id": "session", "started_at": "time", "turns": []} == {
+        "id": "session", "client_id": "c001", "state": "in_progress", "started_at": "time",
+        "ended_at": None, "turns": [], "awaiting_reply": True, "alerts": [], "facts": [],
+        "rejected_facts": 0, "extraction": "not_started", "extraction_note": None,
+    }
+    assert datetime.fromisoformat(view["started_at"]).utcoffset() is not None
+    assert view["turns"] == [{"index": 0, "speaker": "ai", "text": GREETING, "at": view["turns"][0]["at"]}]
+    for question in QUESTIONS:
+        view = reply(client, session_id, "  그래요  ")
+        assert view["turns"][-1]["text"] == question
+        assert view["turns"][-2]["text"] == "그래요"
+        assert view["awaiting_reply"] is True
+    view = reply(client, session_id)
+    assert view["turns"][-1]["text"] == "오늘 여쭤볼 건 다 여쭤봤어요. 혹시 더 하시고 싶은 말씀 있으세요?"
+    view = reply(client, session_id, "없어요")
+    assert (view["state"], view["awaiting_reply"], view["extraction"]) == ("completed", False, "pending")
+    assert view["turns"][-1]["text"] == "이야기 나눠 주셔서 고마워요. 다음에 또 안부 여쭐게요. 편안한 하루 보내세요."
+    assert datetime.fromisoformat(view["ended_at"]) >= datetime.fromisoformat(view["started_at"])
+    assert [t["index"] for t in view["turns"]] == list(range(25))
+    final = client.get(f"/api/sessions/{session_id}").json()
+    assert (final["state"], final["facts"], final["rejected_facts"], final["extraction"], final["extraction_note"]) == (
+        "completed", [], 0, "skipped", "LLM이 연결되지 않아 사실 추출을 건너뛰었어요.",
+    )
+    assert client.get("/api/clients/c001/sessions").json() == [final]
+
+
+def test_llm_extraction_keeps_screened_facts():
+    fact = dict(domain="meal", item="meals_per_day", value=2, certainty="confirmed",
+                period="today", evidence_turn=3, evidence_quote="두 끼 먹었어")
+    extraction = {"facts": [fact, fact | {"item": "made_up"}, fact | {"value": 9},
+                             fact | {"evidence_quote": "세 끼 먹었어"}]}
+    provider = ScriptedProvider(["그러셨군요. 안부 여쭐게요."] * 10 + [json.dumps(extraction, ensure_ascii=False)])
+    with TestClient(create_app(Settings(dev_no_auth=True), LLM(provider))) as client:
+        view = start(client)
+        for i in range(12):
+            view = reply(client, view["id"], "두 끼 먹었어" if i == 1 else "그냥 그래요")
+        assert (view["state"], view["extraction"]) == ("completed", "pending")
+        final = client.get(f"/api/sessions/{view['id']}").json()
+        assert final["facts"] == [{"session_id": view["id"], **fact}]
+        assert (final["extraction"], final["extraction_note"], final["rejected_facts"]) == ("done", None, 3)
+        assert provider.requests[-1].schema_name == "ExtractionResult"
+        assert len(provider.requests) == 11
+
+
+def test_emergency_alert_and_end_conflict(client):
+    view = start(client)
+    session_id = view["id"]
+    view = reply(client, session_id, "숨을 못 쉬겠어")
+    assert (view["state"], view["awaiting_reply"]) == ("escalated", False)
+    assert view["turns"][-1]["text"] == (
+        "지금 많이 위험하실 수 있어요. 바로 119에 전화하세요. 전화가 어려우시면 큰 소리로 주변에 도움을 청하세요. 이 내용은 담당 선생님 화면에도 남겨 둘게요."
+    )
+    assert view["alerts"] == [{
+        "id": view["alerts"][0]["id"], "client_id": "c001", "session_id": session_id,
+        "severity": "urgent", "source": "emergency_rule", "rule_id": "emergency.physical",
+        "evidence_quotes": ["숨을 못 쉬겠어"], "status": "new",
+    }]
+    assert client.get("/api/alerts").json() == view["alerts"]
+    assert client.get("/api/alerts?client_id=c001").json() == view["alerts"]
+    assert client.get("/api/alerts?client_id=missing").json() == []
+    assert client.post(f"/api/sessions/{session_id}/reply", json={"text": "그래요"}).status_code == 409
+    assert client.post(f"/api/sessions/{session_id}/no-response").status_code == 409
+    assert len(client.get(f"/api/sessions/{session_id}").json()["turns"]) == 3
+
+
+def test_two_silences_create_watch_alert(client):
+    view = start(client)
+    path = f"/api/sessions/{view['id']}/no-response"
+    first = client.post(path).json()
+    assert first["state"] == "in_progress"
+    assert first["turns"][-1]["text"] == "제 말 잘 들리세요? " + GREETING
+    second = client.post(path).json()
+    assert (second["state"], second["awaiting_reply"]) == ("no_answer", False)
+    assert second["turns"][-1]["text"] == "대답이 없으셔서 오늘은 여기서 마칠게요. 다음에 다시 안부 여쭐게요."
+    assert second["alerts"] == [{
+        "id": second["alerts"][0]["id"], "client_id": "c001", "session_id": view["id"],
+        "severity": "watch", "source": "no_answer", "rule_id": "no_answer",
+        "evidence_quotes": [], "status": "new",
+    }]
+
+
+def test_ambiguous_denial_and_unanswered_confirmation(client):
+    view = start(client)
+    view = reply(client, view["id"], "가슴이 답답해")
+    assert view["turns"][-1]["text"] == "제가 잘 들었는지 여쭤볼게요. 지금 숨쉬기 힘들거나, 쓰러질 만큼 몸이 많이 안 좋으세요?"
+    view = reply(client, view["id"], "아니 괜찮아")
+    assert view["turns"][-1]["text"] == "다행이에요. 오늘 아침은 드셨어요? 뭘 드셨어요?"
+    assert view["state"] == "in_progress"
+    view = reply(client, view["id"], "가슴이 답답해")
+    view = client.post(f"/api/sessions/{view['id']}/no-response").json()
+    assert (view["state"], view["alerts"][0]["rule_id"], view["alerts"][0]["evidence_quotes"]) == (
+        "escalated", "emergency.physical.unanswered", [],
+    )
+
+
+def test_negated_reassurance_after_confirmation_escalates(client):
+    view = start(client)
+    reply(client, view["id"], "가슴이 답답해")
+    view = reply(client, view["id"], "괜찮지 않아요")
+    assert (view["state"], view["alerts"][0]["severity"], view["alerts"][0]["rule_id"]) == (
+        "escalated", "urgent", "emergency.physical",
+    )
+    assert "119" in view["turns"][-1]["text"]
+
+
+def test_recent_sessions_and_alerts(client):
+    older = start(client)
+    newer = start(client)
+    first_alert = reply(client, newer["id"], "숨 못 쉬겠어")["alerts"][0]
+    last_alert = reply(client, older["id"], "죽고 싶어")["alerts"][0]
+    assert [v["id"] for v in client.get("/api/clients/c001/sessions").json()] == [newer["id"], older["id"]]
+    assert client.get("/api/alerts").json() == [last_alert, first_alert]
+
+
+@pytest.mark.parametrize("method, path, body", [
+    ("get", "/api/sessions/missing", None),
+    ("post", "/api/sessions/missing/reply", {"text": "그래요"}),
+    ("post", "/api/sessions/missing/no-response", None),
+    ("post", "/api/sessions", {"client_id": "missing"}),
+    ("get", "/api/clients/missing/sessions", None),
+])
+def test_not_found(client, method, path, body):
+    assert client.request(method, path, json=body).status_code == 404
+
+
+@pytest.mark.parametrize("body", [{"text": ""}, {"text": "  \n "}, {"text": "가" * 501}, {"text": 12}, {}])
+def test_reply_validation(client, body):
+    view = start(client)
+    assert client.post(f"/api/sessions/{view['id']}/reply", json=body).status_code == 422
+    assert len(client.get(f"/api/sessions/{view['id']}").json()["turns"]) == 1
+
+
+def test_reply_length_is_after_strip(client):
+    view = start(client)
+    result = reply(client, view["id"], "  " + "가" * 500 + "  ")
+    assert result["turns"][-2]["text"] == "가" * 500
+
+
+@pytest.mark.parametrize("method, path, body", [
+    ("get", "/api/domains", None), ("get", "/api/clients", None),
+    ("get", "/api/clients/c001/sessions", None), ("post", "/api/sessions", {"client_id": "c001"}),
+    ("get", "/api/sessions/missing", None), ("post", "/api/sessions/missing/reply", {"text": "안녕"}),
+    ("post", "/api/sessions/missing/no-response", None), ("get", "/api/alerts", None),
+])
+def test_new_routes_require_passcode(client, method, path, body):
+    assert client.request(method, path, json=body, auth=None).status_code == 401
+
+
+def test_domains_and_clients(client):
+    domains = client.get("/api/domains").json()
+    assert [d["id"] for d in domains] == ["meal", "medication", "mobility", "pain", "mood", "sleep",
+                                          "hygiene", "housework", "service_use", "fall_safety"]
+    assert domains[0]["items"] == [
+        {"kind": "count", "key": "meals_per_day", "label": "하루 끼니 수", "unit": "끼", "min": 0, "max": 3},
+        {"kind": "choice", "key": "appetite", "label": "입맛", "options": ["평소보다 적음", "평소와 같음", "평소보다 많음"]},
+    ]
+    assert client.get("/api/clients").json()[0]["client"]["id"] == "c001"
+    assert client.get("/api/clients/c001/sessions").json() == []
+
+
+@pytest.mark.parametrize("has_elder, responses, status, note", [
+    (True, [], "failed", "사실 추출에 실패했어요."),
+    (True, ["not json"], "failed", "사실 추출에 실패했어요."),
+    (False, [], "skipped", "어르신 발화가 없어 정리할 내용이 없어요."),
+])
+def test_extraction_failure_and_no_elder(has_elder, responses, status, note):
+    provider = ScriptedProvider(responses)
+    with TestClient(create_app(Settings(dev_no_auth=True), LLM(provider))) as client:
+        view = start(client)
+        if has_elder:
+            view = reply(client, view["id"], "숨 못 쉬겠어")
+        else:
+            for _ in range(2):
+                view = client.post(f"/api/sessions/{view['id']}/no-response").json()
+        final = client.get(f"/api/sessions/{view['id']}").json()
+        assert (final["extraction"], final["extraction_note"], final["facts"]) == (status, note, [])
+        assert len(provider.requests) == (1 if has_elder else 0)

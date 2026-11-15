@@ -1,6 +1,12 @@
 # 돌봄이음
 
-통합돌봄 대상 어르신과 태블릿으로 음성 안부를 나누고, 대화에서 확인된 사실만 담당자용 모니터링 기록 초안과 위험 신호 알림으로 정리하는 시제품이다. 지금은 M0 단계다. 비밀번호로 잠근 서버가 있고, 태블릿에서 녹음, 인식, 재생이 한 바퀴 도는 시험 화면이 있다.
+통합돌봄 대상 어르신과 태블릿으로 음성 안부를 나누고, 대화에서 확인된 사실만 담당자용 모니터링 기록 초안과 위험 신호 알림으로 정리하는 시제품이다. 지금은 M1 단계다. 화면은 세 개다.
+
+- 어르신 안부(`#/checkin`)는 텍스트로 안부 대화를 한 번 끝까지 한다. 응급 표현을 대화 중에 감지한다.
+- 담당자 화면(`#/staff`)은 대화에서 뽑은 사실, 알림, 근거 발화를 보여준다.
+- 음성 시험(`#/voice`)은 녹음, 인식, 재생이 한 바퀴 도는지 본다.
+
+유료 AI API는 쓰지 않는다. 대화 LLM은 OpenAI 호환 주소로 부르는 오픈소스 모델이다(`docs/decisions.md`).
 
 이 시제품은 감독 하 시연과 모의 데이터 시험에만 쓴다. 실제 어르신의 돌봄 판단에 쓰지 않고, 알림은 누구에게도 연락하지 않는다. 실제 개인정보를 넣지 않는다.
 
@@ -24,9 +30,26 @@ make build
 DEV_NO_AUTH=1 make dev-server
 ```
 
-브라우저에서 `http://localhost:8000`을 연다. API 키가 없으면 `fake` 공급자가 돌아서, 인식 결과는 항상 "테스트 음성입니다"이고 재생 소리는 0.3초 무음이다.
+브라우저에서 `http://localhost:8000`을 연다. 아무것도 설정하지 않아도 이렇게 돈다.
+
+- LLM 없이 돈다. 질문은 `data/domains.yaml`의 문장을 그대로 쓴다.
+- 응급 감지와 담당자 화면은 그대로 쓸 수 있다.
+- 사실 추출은 건너뛰었다고 화면에 나온다.
+- 음성은 `fake` 공급자가 맡는다. 인식 결과는 항상 "테스트 음성입니다"이고 재생 소리는 0.3초 무음이다.
 
 화면을 고치면서 바로 보려면 서버를 띄운 채로 다른 터미널에서 `make dev-web`을 실행하고 `http://localhost:5173`을 연다.
+
+## LLM 연결하기
+
+GPU 서버의 vLLM이나 개발용 컴퓨터의 Ollama처럼 OpenAI 호환 주소를 주는 서버면 된다. `.env`에 아래 세 값을 넣고 서버를 다시 띄운다.
+
+| 변수 | 예 |
+| --- | --- |
+| `LLM_PROVIDER` | `openai_compat` |
+| `LLM_BASE_URL` | `http://127.0.0.1:11434/v1` |
+| `LLM_MODEL` | 그 서버에 올린 모델 이름 |
+
+LLM이 붙으면 질문 앞에 짧은 공감 한마디가 붙고, 안부가 끝난 뒤 사실 추출이 돈다. 응급 안내문과 확인 질문은 LLM과 상관없이 `data/safety/lexicon.yaml`의 고정 문장이다. LLM이 만든 문장에 약 용량, 복약 변경, 병명 추측이 섞이면 버리고 원래 질문을 쓴다(`data/safety/output_guard.yaml`).
 
 ## 실제 음성으로 시험하기
 
@@ -43,16 +66,19 @@ set -a && source .env && set +a && make dev-server
 
 | 명령 | 하는 일 | 필요한 것 |
 | --- | --- | --- |
-| `make test` | 서버, 레지스트리, 문자 오류율 함수 테스트 | 없음 |
+| `make test` | 서버, 대화 상태 기계, 응급 문장 60개, 사실 검사, 문자 오류율 함수 테스트 | 없음 |
 | `make build` | 타입 검사와 웹 빌드 | 없음 |
+| `make eval-run` | 시나리오 카드(`SCENARIO`, 기본 `s01`)대로 말하는 어르신 역할과 안부를 한 번 돌리고, 대화와 추출 결과를 `eval/runs/`에 쓴다 | 없음. LLM 변수가 있으면 추출까지 한다 |
 | `make eval-stt` | STT 후보별 문자 오류율을 `eval/stt/report.md`에 쓴다 | `eval/stt/manifest.csv`와 `eval/stt/audio/` 녹음 파일, `OPENAI_API_KEY` |
-| `make eval-latency` | 대화 LLM의 턴 응답 시간 중앙값과 90% 값을 `eval/latency.md`에 더한다 | `ANTHROPIC_API_KEY`. `MODEL`, `EFFORT`, `N`으로 바꾼다 |
+| `make eval-latency` | 대화 LLM의 턴 응답 시간 중앙값과 90% 값을 `eval/latency.md`에 더한다 | `LLM_BASE_URL`, `LLM_MODEL`. 횟수는 `N` |
 
 `eval/stt/manifest.example.csv`가 매니페스트 형식이다. 녹음 파일은 저장소에 올리지 않는다.
 
 ## 배포
 
-`render.yaml`이 Render 설정이다. Render에서 이 저장소로 Blueprint를 만들고, `DEMO_PASSCODE`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`를 비밀 값으로 넣는다. 유료 `starter` 요금제를 쓴다. 무료 요금제는 15분 동안 안 쓰면 잠들어서 시연 중에 첫 응답이 늦다.
+`render.yaml`이 Render 설정이다. Render에서 이 저장소로 Blueprint를 만들고, `DEMO_PASSCODE`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`를 비밀 값으로 넣는다. 유료 `starter` 요금제를 쓴다. 무료 요금제는 15분 동안 안 쓰면 잠들어서 시연 중에 첫 응답이 늦다. 에네이 GPU 서버에 함께 올릴지는 GPU 사양을 받은 뒤 정한다.
+
+세션은 서버 메모리에만 있어서 서버를 다시 켜면 지워진다.
 
 ## 비밀키 검사
 
@@ -70,11 +96,17 @@ GitHub Actions도 푸시할 때마다 gitleaks를 돌린다.
 | --- | --- |
 | `server/app/domain/models.py` | 데이터 계약. 모든 데이터의 형태가 여기 있다 |
 | `server/app/domain/registry.py` | 영역 레지스트리와 지원계획을 읽고 검사한다 |
-| `server/app/io/` | STT, TTS 공급자. 이름으로 고르는 딕셔너리 하나씩이다 |
-| `server/app/main.py` | API, 비밀번호 확인, 화면 제공 |
-| `web/src/` | 태블릿 화면 |
+| `server/app/io/` | STT, TTS 공급자와 LLM 관문(`llm.py`). 모든 LLM 호출이 `llm.py`의 `LLM._send` 한 곳을 지난다 |
+| `server/app/dialogue/` | 안부 대화 상태 기계(`machine.py`), 문장 만들기, 세션 처리 |
+| `server/app/safety/` | 응급 표현 검사와 AI 발화 검사 |
+| `server/app/facts/` | 사실 추출과 세 가지 검사 |
+| `server/app/api.py`, `server/app/main.py` | API, 비밀번호 확인, 화면 제공 |
+| `web/src/` | 어르신 안부, 담당자 화면, 음성 시험 화면 |
 | `data/domains.yaml` | 영역별 질문, 항목, 변화 규칙. 작업치료 지식을 고치는 곳이다 |
+| `data/safety/` | 응급 표현 사전, 개발용 응급 문장, AI 발화 검사 규칙 |
+| `data/prompts/` | 대화와 사실 추출 프롬프트 |
 | `data/plans/`, `data/scenarios/` | 모의 지원계획과 시나리오 카드 |
-| `eval/` | STT 문자 오류율, LLM 지연 측정 |
+| `eval/` | 시나리오 실행, STT 문자 오류율, LLM 지연 측정 |
+| `docs/api.md` | 서버와 화면 사이 API 계약 |
 | `docs/decisions.md` | 결정 기록 |
 | `docs/requirements.md` | 요구사항 정의서 |

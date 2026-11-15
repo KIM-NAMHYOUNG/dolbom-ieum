@@ -38,6 +38,7 @@ class LexiconData(Strict):
     idioms: list[str]
     negation_after: list[str]
     confirm_no: list[str]
+    confirm_not_okay: list[str]
 
 
 def compact(text: str) -> str:
@@ -52,6 +53,7 @@ class Lexicon:
         self.idioms = tuple(map(re.compile, data.idioms))
         self.negations = tuple(map(re.compile, data.negation_after))
         self.confirm_no = tuple(map(re.compile, data.confirm_no))
+        self.confirm_not_okay = tuple(map(re.compile, data.confirm_not_okay))
         self.patterns = [
             (category.id, level, re.compile(pattern))
             for category in data.categories
@@ -84,4 +86,7 @@ class Lexicon:
         return min(hits, key=lambda pair: pair[0])[1] if hits else None
 
     def is_negative(self, text: str) -> bool:
-        return any(pattern.search(compact(text)) for pattern in self.confirm_no)
+        text = compact(text)
+        if any(pattern.search(text) for pattern in self.confirm_not_okay):
+            return False
+        return any(pattern.search(text) for pattern in self.confirm_no)

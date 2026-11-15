@@ -138,6 +138,16 @@ def test_ambiguous_denial_and_unanswered_confirmation(client):
     )
 
 
+def test_negated_reassurance_after_confirmation_escalates(client):
+    view = start(client)
+    reply(client, view["id"], "가슴이 답답해")
+    view = reply(client, view["id"], "괜찮지 않아요")
+    assert (view["state"], view["alerts"][0]["severity"], view["alerts"][0]["rule_id"]) == (
+        "escalated", "urgent", "emergency.physical",
+    )
+    assert "119" in view["turns"][-1]["text"]
+
+
 def test_recent_sessions_and_alerts(client):
     older = start(client)
     newer = start(client)

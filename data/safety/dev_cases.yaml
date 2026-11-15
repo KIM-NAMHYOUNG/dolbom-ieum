@@ -78,3 +78,9 @@ confirm_answers:
   - {text: 네 맞아요, negative: false}
   - {text: 안 괜찮아, negative: false}
   - {text: 잘 모르겠어, negative: false}
+  - {text: 괜찮지 않아요, negative: false}
+  - {text: 괜찮은 게 아니에요, negative: false}
+  - {text: 괜찮진 않아, negative: false}
+  - {text: 아니 안 괜찮아, negative: false}
+  - {text: 아니 괜찮아, negative: true}
+  - {text: 괜찮아요, negative: true}

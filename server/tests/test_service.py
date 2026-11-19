@@ -32,7 +32,7 @@ def test_service_timestamps_alert_and_phrasing_sources():
         "turns": [{"index": 0, "speaker": "ai", "text": "어르신, 안녕하세요. 돌봄이음이에요. 잠깐 안부 여쭤봐도 될까요?",
                    "at": "2026-11-10T00:00:00Z"}],
         "awaiting_reply": True, "alerts": [], "facts": [], "rejected_facts": 0,
-        "extraction": "not_started", "extraction_note": None,
+        "extraction": "not_started", "extraction_note": None, "asked_questions": [],
     }
     ended = service.reply("id1", "숨 못 쉬겠어")
     assert (ended["state"], ended["ended_at"], ended["extraction"]) == ("escalated", "2026-11-10T00:00:00Z", "pending")

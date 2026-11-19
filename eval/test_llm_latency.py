@@ -42,9 +42,10 @@ def test_latency_cli_environment_overrides_and_nearest_rank(tmp_path, monkeypatc
     assert provider.requests[0].system == "공감한 뒤 질문하세요"
     assert [m.role for m in provider.requests[0].messages] == ["user"]
     assert provider.requests[0].messages[0].content == (
-        "최근 대화:\nAI: 오늘 아침은 드셨어요? 뭘 드셨어요?\n어르신: 네, 밥하고 국을 먹었어요.\n\n"
-        "어르신이 방금 하신 말: 네, 밥하고 국을 먹었어요.\n이번에 여쭤볼 질문: 오늘 드셔야 할 약은 챙겨 드셨어요?\n"
-        "짧게 공감한 뒤 이 질문 하나만 해 주세요."
+        '{"elder_statement": "네, 밥하고 국을 먹었어요.", "recent_dialogue": '
+        '[{"speaker": "ai", "text": "오늘 아침은 드셨어요? 뭘 드셨어요?"}, '
+        '{"speaker": "elder", "text": "네, 밥하고 국을 먹었어요."}], '
+        '"current_question": "오늘 드셔야 할 약은 챙겨 드셨어요?"}'
     )
 
 

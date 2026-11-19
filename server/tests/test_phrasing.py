@@ -54,9 +54,10 @@ def test_llm_gets_last_six_turns_and_exact_question():
     request = provider.requests[0]
     assert request.system == "규칙"
     assert request.messages == (
-        ChatMessage("user", "최근 대화:\nAI: 말2\n어르신: 말3\nAI: 말4\n어르신: 말5\nAI: 말6\n어르신: 말7\n\n"
-                            "어르신이 방금 하신 말: 말7\n이번에 여쭤볼 질문: 오늘 약은 드셨어요?\n"
-                            "짧게 공감한 뒤 이 질문 하나만 해 주세요."),
+        ChatMessage("user", '{"elder_statement": "말7", "recent_dialogue": [{"speaker": "ai", "text": "말2"}, '
+                            '{"speaker": "elder", "text": "말3"}, {"speaker": "ai", "text": "말4"}, '
+                            '{"speaker": "elder", "text": "말5"}, {"speaker": "ai", "text": "말6"}, '
+                            '{"speaker": "elder", "text": "말7"}], "current_question": "오늘 약은 드셨어요?"}'),
     )
 
 
@@ -70,9 +71,13 @@ def test_llm_rejection_uses_template(responses, reason):
     assert phraser.phrase(QUESTION, TURNS) == PhrasedText("오늘 약은 드셨어요?", f"fallback:{reason}")
 
 
-def test_llm_150_character_boundary():
-    phraser = LLMPhraser(LLM(ScriptedProvider(["가" * 150])), GUARD, TEMPLATE, "규칙")
-    assert phraser.phrase(QUESTION, TURNS) == PhrasedText("가" * 150, "llm")
+def test_llm_acknowledgment_length_boundary():
+    accepted = "가" * 58 + "어요"
+    phraser = LLMPhraser(LLM(ScriptedProvider([accepted])), GUARD, TEMPLATE, "규칙")
+    assert phraser.phrase(QUESTION, TURNS) == PhrasedText(f"{accepted} 오늘 약은 드셨어요?", "llm")
+    rejected = "가" * 59 + "어요"
+    phraser = LLMPhraser(LLM(ScriptedProvider([rejected])), GUARD, TEMPLATE, "규칙")
+    assert phraser.phrase(QUESTION, TURNS) == PhrasedText("오늘 약은 드셨어요?", "fallback:acknowledgment")
 
 
 @pytest.mark.parametrize("say, turns, expected", [

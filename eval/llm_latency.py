@@ -10,7 +10,8 @@ from time import perf_counter
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "server"))
 
-from app.dialogue.phrasing import question_messages
+from app.dialogue.machine import Say, SayKind
+from app.dialogue.phrasing import acknowledgment_messages
 from app.domain.models import Speaker, Turn
 from app.io.llm import LLMError, build_llm
 from app.settings import Settings
@@ -36,10 +37,10 @@ def main() -> None:
         parser.error(str(exc))
     llm = build_llm(settings)
     prompt = (ROOT / "data" / "prompts" / "dialogue_system.md").read_text(encoding="utf-8")
-    messages = question_messages([
+    messages = acknowledgment_messages([
         Turn(index=0, speaker=Speaker.AI, text="오늘 아침은 드셨어요? 뭘 드셨어요?"),
         Turn(index=1, speaker=Speaker.ELDER, text="네, 밥하고 국을 먹었어요."),
-    ], "오늘 드셔야 할 약은 챙겨 드셨어요?")
+    ], Say(SayKind.QUESTION, question="오늘 드셔야 할 약은 챙겨 드셨어요?"))
     measurements = []
     try:
         for index in range(args.n):

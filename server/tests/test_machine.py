@@ -44,7 +44,7 @@ def test_certain_escalation(phase):
 ])
 def test_ambiguous_asks_confirmation_and_saves_advanced_phase(phase, resume):
     assert step(DialogueState(phase, 1), ElderSaid("죽겠어", AMBIGUOUS, False), AGENDA, 2) == (
-        DialogueState(Confirming("self_harm", resume)),
+        DialogueState(Confirming("self_harm", resume, "죽겠어")),
         [Say(SayKind.EMERGENCY_CONFIRM, category="self_harm")],
     )
 
@@ -57,7 +57,9 @@ def test_ambiguous_asks_confirmation_and_saves_advanced_phase(phase, resume):
 ])
 def test_clear_denial_resumes(resume, say):
     assert step(DialogueState(Confirming("self_harm", resume), 1),
-                ElderSaid("아니 괜찮아", None, True), AGENDA, 2) == (DialogueState(resume), [say])
+                ElderSaid("아니 괜찮아", None, True), AGENDA, 2) == (DialogueState(resume), [
+                    say, RaiseAlert(Severity.WATCH, AlertSource.EMERGENCY_RULE, "emergency.self_harm.denied", None),
+                ])
 
 
 def test_confirmation_new_certain_hit_takes_priority():

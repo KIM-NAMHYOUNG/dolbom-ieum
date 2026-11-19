@@ -11,11 +11,11 @@ from app.settings import Settings
 AUTH = ("demo", "test")
 GREETING = "어르신, 안녕하세요. 돌봄이음이에요. 잠깐 안부 여쭤봐도 될까요?"
 QUESTIONS = [
-    "오늘 아침은 드셨어요? 뭘 드셨어요?", "오늘 드셔야 할 약은 챙겨 드셨어요?",
-    "지난번 통화 이후로 바깥에 몇 번 나가셨어요?", "요즘 아프신 데는 없으세요?",
-    "요즘 기분은 어떠세요?", "어젯밤에는 잘 주무셨어요?", "요즘 씻으실 때 불편한 건 없으세요?",
-    "청소나 빨래는 하실 만하세요?", "이번 주에 도시락이나 요양보호사 선생님은 잘 오셨어요?",
-    "지난번 통화 이후로 넘어지신 적은 없으세요?",
+    "요즘 하루에 몇 끼 정도 드세요?", "오늘 드셔야 할 약은 챙겨 드셨어요?",
+    "지난번 통화 이후로 넘어지신 적은 없으세요?", "지난번 통화 이후로 바깥에 몇 번 나가셨어요?",
+    "요즘 아프신 데는 없으세요?", "요즘 기분은 어떠세요?", "어젯밤에는 잘 주무셨어요?",
+    "요즘 씻으실 때 불편한 건 없으세요?", "청소나 빨래는 하실 만하세요?",
+    "이번 주에 도시락이나 요양보호사 선생님은 잘 오셨어요?", "받으시는 서비스는 마음에 드세요?",
 ]
 
 
@@ -42,18 +42,19 @@ def test_start_contract_and_offline_completion(client):
     view = start(client)
     session_id = view["id"]
     assert set(view) == {"id", "client_id", "state", "started_at", "ended_at", "turns",
-                         "awaiting_reply", "alerts", "facts", "rejected_facts", "extraction", "extraction_note"}
+                         "awaiting_reply", "alerts", "facts", "rejected_facts", "extraction", "extraction_note",
+                         "asked_questions"}
     assert view | {"id": "session", "started_at": "time", "turns": []} == {
         "id": "session", "client_id": "c001", "state": "in_progress", "started_at": "time",
         "ended_at": None, "turns": [], "awaiting_reply": True, "alerts": [], "facts": [],
-        "rejected_facts": 0, "extraction": "not_started", "extraction_note": None,
+        "rejected_facts": 0, "extraction": "not_started", "extraction_note": None, "asked_questions": [],
     }
     assert datetime.fromisoformat(view["started_at"]).utcoffset() is not None
     assert view["turns"] == [{"index": 0, "speaker": "ai", "text": GREETING, "at": view["turns"][0]["at"]}]
     for question in QUESTIONS:
-        view = reply(client, session_id, "  그래요  ")
+        view = reply(client, session_id, "  세 끼요  ")
         assert view["turns"][-1]["text"] == question
-        assert view["turns"][-2]["text"] == "그래요"
+        assert view["turns"][-2]["text"] == "세 끼요"
         assert view["awaiting_reply"] is True
     view = reply(client, session_id)
     assert view["turns"][-1]["text"] == "오늘 여쭤볼 건 다 여쭤봤어요. 혹시 더 하시고 싶은 말씀 있으세요?"
@@ -61,7 +62,7 @@ def test_start_contract_and_offline_completion(client):
     assert (view["state"], view["awaiting_reply"], view["extraction"]) == ("completed", False, "pending")
     assert view["turns"][-1]["text"] == "이야기 나눠 주셔서 고마워요. 다음에 또 안부 여쭐게요. 편안한 하루 보내세요."
     assert datetime.fromisoformat(view["ended_at"]) >= datetime.fromisoformat(view["started_at"])
-    assert [t["index"] for t in view["turns"]] == list(range(25))
+    assert [t["index"] for t in view["turns"]] == list(range(27))
     final = client.get(f"/api/sessions/{session_id}").json()
     assert (final["state"], final["facts"], final["rejected_facts"], final["extraction"], final["extraction_note"]) == (
         "completed", [], 0, "skipped", "LLM이 연결되지 않아 사실 추출을 건너뛰었어요.",
@@ -74,17 +75,26 @@ def test_llm_extraction_keeps_screened_facts():
                 period="today", evidence_turn=3, evidence_quote="두 끼 먹었어")
     extraction = {"facts": [fact, fact | {"item": "made_up"}, fact | {"value": 9},
                              fact | {"evidence_quote": "세 끼 먹었어"}]}
-    provider = ScriptedProvider(["그러셨군요. 안부 여쭐게요."] * 10 + [json.dumps(extraction, ensure_ascii=False)])
+    provider = ScriptedProvider(["그러셨군요. 안부 여쭐게요.", json.dumps(extraction, ensure_ascii=False)])
     with TestClient(create_app(Settings(dev_no_auth=True), LLM(provider))) as client:
         view = start(client)
-        for i in range(12):
+        for i in range(13):
             view = reply(client, view["id"], "두 끼 먹었어" if i == 1 else "그냥 그래요")
         assert (view["state"], view["extraction"]) == ("completed", "pending")
         final = client.get(f"/api/sessions/{view['id']}").json()
-        assert final["facts"] == [{"session_id": view["id"], **fact}]
+        meal, *rest = final["facts"]
+        assert meal == {"session_id": view["id"], **fact}
+        assert [(item["domain"], item["item"], item["evidence_turn"]) for item in rest] == [
+            ("medication", "missed_dose", 5), ("fall_safety", "fell", 7), ("mobility", "outings", 9),
+            ("pain", "pain_level", 11), ("mood", "mood", 13), ("sleep", "sleep_quality", 15),
+            ("hygiene", "bathing_difficulty", 17), ("housework", "needs_help", 19),
+            ("service_use", "service_received", 21), ("service_use", "dissatisfaction", 23),
+        ]
+        assert all(item["value"] is None and item["certainty"] == "unconfirmed" and item["evidence_quote"] == "그냥 그래요"
+                   and item["session_id"] == view["id"] for item in rest)
         assert (final["extraction"], final["extraction_note"], final["rejected_facts"]) == ("done", None, 3)
         assert provider.requests[-1].schema_name == "ExtractionResult"
-        assert len(provider.requests) == 11
+        assert len(provider.requests) == 2
 
 
 def test_emergency_alert_and_end_conflict(client):
@@ -129,13 +139,14 @@ def test_ambiguous_denial_and_unanswered_confirmation(client):
     view = reply(client, view["id"], "가슴이 답답해")
     assert view["turns"][-1]["text"] == "제가 잘 들었는지 여쭤볼게요. 지금 숨쉬기 힘들거나, 쓰러질 만큼 몸이 많이 안 좋으세요?"
     view = reply(client, view["id"], "아니 괜찮아")
-    assert view["turns"][-1]["text"] == "다행이에요. 오늘 아침은 드셨어요? 뭘 드셨어요?"
+    assert view["turns"][-1]["text"] == "다행이에요. 요즘 하루에 몇 끼 정도 드세요?"
     assert view["state"] == "in_progress"
     view = reply(client, view["id"], "가슴이 답답해")
     view = client.post(f"/api/sessions/{view['id']}/no-response").json()
-    assert (view["state"], view["alerts"][0]["rule_id"], view["alerts"][0]["evidence_quotes"]) == (
-        "escalated", "emergency.physical.unanswered", [],
-    )
+    unanswered = next(alert for alert in view["alerts"] if alert["rule_id"] == "emergency.physical.unanswered")
+    assert view["state"] == "escalated"
+    assert unanswered["evidence_quotes"] == ["가슴이 답답해"]
+    assert any(alert["rule_id"] == "emergency.physical.denied" for alert in view["alerts"])
 
 
 def test_negated_reassurance_after_confirmation_escalates(client):

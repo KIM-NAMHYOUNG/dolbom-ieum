@@ -18,7 +18,7 @@
   --muted: #46544d;
   --selected: #d9ece1;
   --safety-height: 72px;
-  font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-family: "Pretendard Variable", Pretendard, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   font-size: 24px;
   color: var(--ink);
   background: var(--page);

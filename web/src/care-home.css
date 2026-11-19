@@ -16,7 +16,7 @@ main.care-home {
 .care-intro {
   margin: 0;
   padding-bottom: 28px;
-  border-bottom: 2px solid #354350;
+  border-bottom: 2px solid #1c1c1a;
 }
 .care-intro h1 { font-size: var(--app-title-size); line-height: 1.35; letter-spacing: -.045em; }
 .care-intro p { margin-top: 8px; color: #52616e; }
@@ -44,7 +44,7 @@ main.care-home {
   padding: 11px 20px;
   border: 1px solid transparent;
   border-radius: 4px;
-  background: #283a49;
+  background: #1c1c1a;
   color: #fff;
   font-weight: 700;
 }
@@ -63,7 +63,7 @@ main.care-home {
 .care-options svg { color: #445969; }
 
 @media (hover: hover) {
-  .care-invite:hover { background: #192b3a; }
+  .care-invite:hover { background: #000; }
   .care-options a:hover { background: #f6f8f9; }
   .care-options a:hover strong { text-decoration: underline; text-underline-offset: 4px; }
 }

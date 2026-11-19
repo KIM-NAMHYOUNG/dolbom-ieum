@@ -11,10 +11,10 @@ html:has(.srv-page), body:has(.srv-page) { background: #fff; }
   padding: 40px 0 28px;
   color: var(--srv-ink);
   background: #fff;
-  font: 15px/1.55 "Noto Sans KR", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  font: 15px/1.55 "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
 }
 .srv-page :is(h1,h2,h3,p,header,aside) { margin: 0; }
-.srv-page :is(h1,h2,h3,label,th,strong) { font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+.srv-page :is(h1,h2,h3,label,th,strong) { font-family: inherit; }
 .srv-page h1 { font-size: var(--app-title-size); font-weight: 750; line-height: 1.35; letter-spacing: -.045em; }
 .srv-page h2 { font-size: 21px; line-height: 1.4; font-weight: 700; letter-spacing: -.045em; }
 .srv-page h3 { font-size: 21px; line-height: 1.45; letter-spacing: -.035em; }
@@ -81,8 +81,8 @@ html:has(.srv-page), body:has(.srv-page) { background: #fff; }
 .srv-note textarea { min-height: 122px; }
 .srv-actions { margin-top: 16px; }
 .srv-actions button { min-height: 42px; padding: 8px 16px; font-size: 15px; }
-.srv-page .srv-primary { background: #283946; color: #fff; border-color: #283946; }
-.srv-page .srv-primary:enabled:hover { background: #152630; }
+.srv-page .srv-primary { background: #1c1c1a; color: #fff; border-color: #1c1c1a; }
+.srv-page .srv-primary:enabled:hover { background: #000; }
 .srv-confirm { width: 100%; padding: 14px 16px; border: 1px solid var(--srv-line); border-radius: 4px; }
 .srv-confirm p { margin-bottom: 10px; }
 .srv-page .srv-evidence { min-width: 0; padding: 32px 0 0 30px; border-left: 1px solid var(--srv-line); }

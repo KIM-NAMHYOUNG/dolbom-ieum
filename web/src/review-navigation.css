@@ -2,11 +2,11 @@ html:root {
   --app-content-width: min(1280px, calc(100% - 88px));
   --app-header-height: 66px;
   --app-title-size: clamp(30px, 2.7vw, 38px);
-  --app-ink: #243544;
-  --app-muted: #536370;
-  --app-line: #d7dfe4;
-  --app-soft: #f4f6f7;
-  --app-font: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --app-ink: #1c1c1a;
+  --app-muted: #5c675f;
+  --app-line: #e4e1db;
+  --app-soft: #f6f5f2;
+  --app-font: "Pretendard Variable", Pretendard, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   background: white;
   scrollbar-gutter: stable;
 }
@@ -33,11 +33,11 @@ body:has(.review-navigation) { background: white; }
   align-items: center;
 }
 .review-brand { gap: 10px; font-size: 24px; font-weight: 750; letter-spacing: -.055em; }
-.review-brand-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: #253746; color: white; }
+.review-brand-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: #1c1c1a; color: white; }
 .review-brand-icon svg { transform: rotate(-43deg); }
 .review-navigation nav { gap: 30px; }
 .review-navigation nav a { align-self: stretch; border-bottom: 3px solid transparent; padding: 3px 2px 0; }
-.review-navigation nav a[aria-current="page"], .review-desk-link[aria-current="page"] { border-color: #273746; font-weight: 750; }
+.review-navigation nav a[aria-current="page"], .review-desk-link[aria-current="page"] { border-color: #1c1c1a; font-weight: 750; }
 .review-navigation nav a:hover, .review-desk-link:hover { color: #125877; }
 .review-desk-link { margin-left: auto; font-size: 14px; padding-top: 3px; border-bottom: 3px solid transparent; }
 @media (max-width: 950px) {

@@ -109,10 +109,10 @@ function Preview({
             const mark = evidenceMark(item);
             const on = item.id === active?.id;
             return <li key={item.id}>
-              <button type="button" className={on ? "is-on" : undefined} aria-pressed={on} onClick={() => setItemId(item.id)}>
+              <button type="button" className={"inbox-check-row" + (on ? " is-on" : "")} aria-pressed={on} onClick={() => setItemId(item.id)}>
                 <b>{item.label}</b>
-                <span>{item.summary}</span>
-                <span className={mark.missing ? "is-miss" : undefined}>{mark.text}</span>
+                <span className="inbox-check-value">{item.summary}</span>
+                <span className={"inbox-check-count" + (mark.missing ? " is-miss" : "")}>{mark.text}</span>
               </button>
             </li>;
           })}

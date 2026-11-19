@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, CalendarPlus, FileText, Link2, Phone, User, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, CalendarPlus } from "lucide-react";
 import { apiErrorMessage } from "./api";
 import type { Turn } from "./api";
 import {
@@ -229,11 +229,10 @@ export default function CallReviewList({ recordsOnly, clientId = null, pendingOn
   if (clientId) booking.set("client", clientId);
   const now = new Date();
   const showMobileDetail = mobile && detailOpen && selected != null;
-  const nav = [
-    { label: "통화", href: historyLink("calls", clientId), current: !recordsOnly, Icon: Phone },
-    { label: "대상자", href: "#/staff?view=clients", current: false, Icon: Users },
-    { label: "기록", href: historyLink("records", clientId), current: recordsOnly, Icon: FileText },
-  ];
+  useEffect(() => {
+    document.body.classList.toggle("shell-detail", showMobileDetail);
+    return () => document.body.classList.remove("shell-detail");
+  }, [showMobileDetail]);
 
   function renderRow(row: CallHistoryRow) {
     const key = rowKey(row);
@@ -263,18 +262,10 @@ export default function CallReviewList({ recordsOnly, clientId = null, pendingOn
   /> : null;
 
   return <div className={"inbox" + (showMobileDetail ? " is-detail" : "")}>
-    <nav className="inbox-rail" aria-label="담당자 메뉴">
-      <a className="inbox-mark" href="#/" aria-label="돌봄이음 홈"><Link2 size={18} strokeWidth={2.2} aria-hidden="true" /></a>
-      {nav.map(item => <a key={item.label} href={item.href} aria-current={item.current ? "page" : undefined}>
-        <item.Icon size={20} strokeWidth={1.75} aria-hidden="true" />{item.label}
-      </a>)}
-      <a className="inbox-me" href="#/staff" aria-label="담당자 업무"><User size={16} strokeWidth={1.75} aria-hidden="true" /></a>
-    </nav>
     <main className="inbox-list">
       <div className="inbox-list-head">
         <h1>{title}</h1>
         <div className="inbox-tools">
-          {mobile && <a className="inbox-icon" href="#/staff" aria-label="담당자 업무"><User size={18} strokeWidth={1.75} aria-hidden="true" /></a>}
           {!recordsOnly && <a className="inbox-icon" href={`#/call?${booking}`} aria-label="안부 전화 예약"><CalendarPlus size={16} strokeWidth={1.75} aria-hidden="true" /></a>}
         </div>
       </div>
@@ -320,10 +311,5 @@ export default function CallReviewList({ recordsOnly, clientId = null, pendingOn
     {showMobileDetail ? preview : !mobile && (preview ?? <section className="inbox-preview inbox-preview-empty" aria-label="통화 미리보기">
       <p>표시할 통화가 없어요.</p>
     </section>)}
-    <nav className="inbox-tabs" aria-label="담당자 메뉴">
-      {nav.map(item => <a key={item.label} href={item.href} aria-current={item.current ? "page" : undefined}>
-        <item.Icon size={22} strokeWidth={1.75} aria-hidden="true" />{item.label}
-      </a>)}
-    </nav>
   </div>;
 }

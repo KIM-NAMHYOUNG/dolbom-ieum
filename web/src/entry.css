@@ -48,7 +48,7 @@ main.checkin-page:not(.has-session):has(.checkin-setup) { display: block; }
   max-width: none;
   margin: 8px 0 0;
   color: var(--app-muted);
-  font-size: 18px;
+  font-size: 1.05em;
   line-height: 1.55;
 }
 

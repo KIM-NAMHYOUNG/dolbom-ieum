@@ -11,7 +11,7 @@ html:has(.srv-page), body:has(.srv-page) { background: #fff; }
   padding: 40px 0 28px;
   color: var(--srv-ink);
   background: #fff;
-  font: 15px/1.55 "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  font: 400 1em/1.55 "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
 }
 .srv-page :is(h1,h2,h3,p,header,aside) { margin: 0; }
 .srv-page :is(h1,h2,h3,label,th,strong) { font-family: inherit; }

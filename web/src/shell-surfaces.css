@@ -1,0 +1,106 @@
+/* Shared v4 surfaces for screens that live in the app shell. */
+.app-page :is(.care-home, .webcall-page, .checkin-page, .voice-test-page, .srv-page, .staff-page) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding-top: 4px;
+  color: var(--ink);
+  font-family: var(--app-font);
+}
+.app-page :is(.care-intro, .webcall-heading, .checkin-intro, .voice-test-page > header, .srv-pagehead) {
+  min-height: 64px;
+  margin: 0 0 28px;
+  padding: 4px 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+.app-page :is(.care-intro h1, .webcall-heading h1, .checkin-intro h1, .voice-test-page > header h1, .srv-page h1) {
+  font-size: var(--app-title-size);
+  font-weight: 750;
+  letter-spacing: -.04em;
+  line-height: 1.25;
+  color: var(--ink);
+}
+.app-page :is(.care-intro p, .webcall-heading .helper, .checkin-intro p, .voice-test-page > header p) {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 1.05em;
+}
+
+.app-shell .webcall-panels {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 20px;
+}
+.app-shell .webcall-panels > .webcall-setup,
+.app-shell .webcall-panels > .webcall-booking,
+.app-shell .webcall-panels > .webcall-log {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+}
+.app-shell .webcall-panels > .webcall-booking,
+.app-shell .webcall-panels > .webcall-log { padding: 22px 22px 8px; }
+.app-shell .webcall-page .webcall-start > button,
+.app-shell .voice-test-page button,
+.app-shell .care-home .care-invite,
+.app-shell .checkin-page .checkin-setup > button {
+  min-height: 56px;
+  border-radius: 12px;
+  background: #1c1c1a;
+  color: #fff;
+  font-weight: 700;
+}
+.app-shell .webcall-page :is(select, input[type="datetime-local"]),
+.app-shell .checkin-page select,
+.app-shell .srv-page textarea {
+  min-height: 52px;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  background: white;
+  color: var(--ink);
+}
+.app-shell .webcall-history { margin: 0; padding: 0; list-style: none; }
+.app-shell .webcall-history li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.app-shell .webcall-panels button.secondary,
+.app-shell .webcall-panels .webcall-book {
+  min-height: 48px;
+  border-radius: 10px;
+  border: 1px solid var(--line2);
+  background: white;
+  color: var(--ink);
+}
+.app-shell .voice-test-page > section {
+  margin: 0;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: white;
+}
+.app-shell .voice-test-page > section + section { border-left: 0; }
+.app-shell .voice-test-page .transcript,
+.app-shell .checkin-page .checkin-methods {
+  border-radius: 12px;
+  background: var(--stone);
+}
+.app-shell .care-options a {
+  min-height: 76px;
+  border-bottom: 1px solid var(--line);
+}
+.app-shell .srv-page {
+  --srv-ink: #1c1c1a;
+  --srv-muted: #73736c;
+  --srv-line: #e8e6e1;
+  font-size: 1em;
+}
+.app-shell .srv-page .srv-primary { background: #1c1c1a; color: #fff; border-color: #1c1c1a; }
+
+@media (max-width: 900px) {
+  .app-shell .webcall-panels,
+  .app-shell main.voice-test-page { grid-template-columns: minmax(0, 1fr); }
+}

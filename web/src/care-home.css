@@ -4,7 +4,7 @@ main.care-home {
   margin-inline: auto;
   padding: 40px 0 64px;
   color: var(--app-ink);
-  font: 400 18px/1.55 var(--app-font);
+  font: 400 1em/1.55 var(--app-font);
   word-break: keep-all;
   overflow-wrap: anywhere;
 }

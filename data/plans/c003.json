@@ -1,0 +1,25 @@
+{
+  "client": {
+    "id": "c003",
+    "alias": "어르신 C",
+    "age_band": "70대 초반",
+    "living": "혼자 거주, 강원 읍면 지역 다세대주택 (가상)",
+    "baseline_adl": {
+      "이동": "실내외 독립",
+      "식사": "직접 준비, 공동식사 주 1회 참여",
+      "가사": "청소와 빨래 독립"
+    }
+  },
+  "goals": [
+    "혼자 지내며 느끼는 외로움을 담당자와 나눈다",
+    "수면과 기분의 변화를 정기적으로 확인한다",
+    "연계된 정서 지원과 안부 연락을 꾸준히 이용한다"
+  ],
+  "services": [
+    {"kind": "안부 확인", "provider": "가상 안부지원센터 E", "per_week": 2},
+    {"kind": "정서 지원", "provider": "가상 마음돌봄센터 F", "per_week": 1}
+  ],
+  "medications": [],
+  "focus_domains": ["mood", "sleep", "service_use", "meal"],
+  "checkin_weekdays": ["monday", "thursday"]
+}

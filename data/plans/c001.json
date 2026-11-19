@@ -22,5 +22,6 @@
   "medications": [
     {"name": "혈압약 (가상)", "schedule": "아침 식후 1회"}
   ],
-  "focus_domains": ["meal", "medication", "fall_safety", "mobility"]
+  "focus_domains": ["meal", "medication", "fall_safety", "mobility"],
+  "checkin_weekdays": ["monday", "wednesday", "friday"]
 }

@@ -1,0 +1,120 @@
+version: '2026-11-18'
+notice: >-
+  질문은 공공 자료의 확인 영역을 참고해 돌봄이음의 짧은 안부 대화용으로 재구성했습니다.
+  공식 조사표 원문이나 검증된 평가척도와 동일하지 않으며, 기간·표현·응답 방식과 내부 정리값을 바꿨습니다.
+  진단·척도 점수·위험 기준으로 해석하지 않습니다. 프로젝트 보완 질문은 그 구분을 별도로 표시합니다.
+sources:
+  - id: mohw_elder_2023
+    title: 2023년도 노인실태조사 최종보고서
+    publisher: 보건복지부·한국보건사회연구원
+    year: 2023
+    url: https://www.mohw.go.kr/boardDownload.es?bid=0019&list_no=1483359&seq=1
+  - id: kihasa_healthy_2012
+    title: '100세 시대 건강한 노화의 양상과 정책과제: M시 종적연구(Ⅱ), 연구보고서 2012-47-15'
+    publisher: 한국보건사회연구원
+    year: 2012
+    url: https://www.kihasa.re.kr/api/kihasa/file/download?seq=10358
+  - id: mohw_care_2026
+    title: 2026년 의료·요양 통합돌봄 사업 안내 (2026-03-31 게시본)
+    publisher: 보건복지부
+    year: 2026
+    url: https://www.mohw.go.kr/board.es?act=view&bid=0073&list_no=1489930&mid=a60401000000
+  - id: kdca_fall_2026
+    title: 국가건강정보포털 — 낙상 (2026-10-23 갱신)
+    publisher: 질병관리청
+    year: 2026
+    url: https://health.kdca.go.kr/healthinfo/biz/health/gnrlzHealthInfo/gnrlzHealthInfo/gnrlzHealthInfoView.do?cntnts_sn=1743
+item_references:
+  meal.meals_per_day:
+    reference_kind: 참고 자료를 바탕으로 재구성
+    refs:
+      - source_id: kihasa_healthy_2012
+        locator: '부록2 영양상태 문10, 인쇄183쪽 / PDF193쪽'
+        note: 하루 끼니 확인을 쉬운 말로 재구성했습니다. 영양평가 점수를 계산하지 않으며, 식사하기의 자립도를 측정하는 ADL 문항과도 다릅니다.
+  meal.appetite:
+    reference_kind: 참고 자료를 바탕으로 재구성
+    refs:
+      - source_id: kihasa_healthy_2012
+        locator: '부록2 영양상태 문1, 인쇄183쪽 / PDF193쪽'
+        note: 원자료는 최근 3개월의 식욕·소화·섭식 문제에 따른 식사량 감소입니다. 앱은 평소 대비 입맛만 분리해 묻는 보완형 안부이며 MNA 결과가 아닙니다.
+  medication.missed_dose:
+    reference_kind: 참고 자료를 바탕으로 재구성
+    refs:
+      - source_id: mohw_elder_2023
+        locator: '부록IV C8의 5), 인쇄837쪽 / PDF865쪽'
+        note: 정해진 시간에 약을 챙기는 생활기능을 참고했습니다. 원자료의 지난 일주일 도움 정도 대신 오늘·최근의 누락과 등록된 복약 일정을 묻습니다. 용량 판단이나 IADL 점수는 산출하지 않습니다.
+  mobility.outings:
+    reference_kind: 참고 자료를 바탕으로 재구성
+    refs:
+      - source_id: kihasa_healthy_2012
+        locator: '부록2 사회적 관계 문3, 인쇄189쪽 / PDF199쪽'
+        note: 원자료의 평소 일주일 외출 빈도를 지난 안부 이후 횟수로 바꿨습니다. 외출 가능 여부와 구분하며 활동량 평가 점수가 아닙니다.
+  mobility.walking_difficulty:
+    reference_kind: 참고 자료를 바탕으로 재구성
+    refs:
+      - source_id: mohw_elder_2023
+        locator: '부록IV C1의 4), C4·C5, 인쇄836쪽 / PDF864쪽'
+        note: 이동 불편과 보행 어려움 확인을 참고했습니다. 계단·300m 수행검사를 시행하지 않고 집 안 이동·보행의 주관적 불편을 묻습니다. 앱의 1–3 정리값은 원검사 점수가 아닙니다.
+  pain.pain_level:
+    reference_kind: 참고 자료를 바탕으로 재구성
+    refs:
+      - source_id: kihasa_healthy_2012
+        locator: '부록2 전반적 건강상태의 통증·불편 항목, 인쇄180쪽 / PDF190쪽'
+        note: 통증·불편의 유무와 생활 영향을 확인하는 개념을 참고했습니다. 부위·정도·지난 안부 대비 변화를 쉬운 말로 묻는 자체 안부이며 EQ-5D 문항·지수 또는 진단 결과가 아닙니다.
+  mood.mood:
+    reference_kind: 참고 자료를 바탕으로 재구성
+    refs:
+      - source_id: mohw_elder_2023
+        locator: '부록IV B8의 5)·7), 인쇄833쪽 / PDF861쪽'
+        note: 지난 일주일의 기분·즐거움 확인을 참고해 요즘 기분을 자유롭게 답하도록 바꿨습니다. 15개 우울 문항 전체를 시행하지 않으며 우울척도 점수나 진단이 아닙니다.
+  mood.lonely:
+    reference_kind: 프로젝트 보완 질문
+    refs:
+      - source_id: mohw_elder_2023
+        locator: '제5장 제2절 2. 노인 단독가구 형성 이유 및 생활상의 어려움, 인쇄265–266쪽 / PDF293–294쪽'
+        note: 단독가구의 정서적 어려움에 관한 영역 참고입니다. 혼자 있을 때 적적함을 묻는 앱 문구의 직접 출처나 외로움 척도는 아니며 자체 보완 질문입니다.
+  sleep.sleep_quality:
+    reference_kind: 참고 자료를 바탕으로 재구성
+    refs:
+      - source_id: mohw_elder_2023
+        locator: '부록IV B2, 인쇄832쪽 / PDF860쪽'
+        note: 원자료의 지난 3개월 수면 확인을 어젯밤 안부로 바꾸고 응답 방식도 단순화했습니다. 앱의 정리값은 원조사 응답 점수가 아닙니다.
+      - source_id: kihasa_healthy_2012
+        locator: '부록2 건강실천행위 수면 문7-2·7-3, 인쇄182쪽 / PDF192쪽'
+        note: 야간 각성과 피로회복에 관한 보조 질문의 개념 참고입니다. 수면장애를 판정하지 않습니다.
+  hygiene.bathing_difficulty:
+    reference_kind: 참고 자료를 바탕으로 재구성
+    refs:
+      - source_id: mohw_elder_2023
+        locator: '부록IV C7의 2)·3)·6), 인쇄837쪽 / PDF865쪽'
+        note: 세면·목욕·화장실 이용을 참고했습니다. 지난 일주일의 도움 수준을 그대로 채점하지 않고 최근 씻을 때의 불편을 묻는 안부로 재구성했습니다.
+  housework.needs_help:
+    reference_kind: 참고 자료를 바탕으로 재구성
+    refs:
+      - source_id: mohw_elder_2023
+        locator: '부록IV C8의 2)·4)·8), 인쇄837쪽 / PDF865쪽'
+        note: 청소·빨래·물건 구입에서의 도움 필요 개념을 참고했습니다. 원자료의 도움 단계 대신 집안일의 주관적 어려움을 확인하며 IADL 점수를 계산하지 않습니다.
+  service_use.service_received:
+    reference_kind: 참고 자료를 바탕으로 재구성
+    refs:
+      - source_id: mohw_care_2026
+        locator: '노인편 모니터링, 인쇄81–82쪽 (PDF 페이지 번호 미확인)'
+        note: 제공한 서비스의 이용 현황 확인이 근거입니다. 지원계획에 등록된 서비스 종류를 이번 주 안부로 바꾼 앱 자체 문구이며 공식 조사 문항의 직접 인용이 아닙니다.
+  service_use.dissatisfaction:
+    reference_kind: 참고 자료를 바탕으로 재구성
+    refs:
+      - source_id: mohw_care_2026
+        locator: '노인편 모니터링, 인쇄81–82쪽 (PDF 페이지 번호 미확인)'
+        note: 모니터링의 만족도 확인 항목을 참고했습니다. 마음에 드는지 묻는 앱 문구와 1–3 정리값은 공식 만족도 척도나 서비스 변경 결정 기준이 아닙니다.
+  fall_safety.fell:
+    reference_kind: 참고 자료를 바탕으로 재구성
+    refs:
+      - source_id: mohw_elder_2023
+        locator: '부록IV C6·C6-2, 인쇄836쪽 / PDF864쪽'
+        note: 원자료의 지난 1년 낙상 경험을 지난 안부 이후로 바꿨습니다. 발생 여부를 확인할 뿐 낙상 위험 척도 점수나 의학적 판정을 만들지 않습니다.
+  fall_safety.near_fall:
+    reference_kind: 프로젝트 보완 질문
+    refs:
+      - source_id: kdca_fall_2026
+        locator: '개요-정의; 개요-발생원/원인 > 1. 위험한 환경요인·4. 낙상 위험요인'
+        note: 걸림·미끄러짐과 주거 환경 위험에 관한 설명을 참고했습니다. 넘어질 뻔한 일을 따로 묻는 문구와 반복 알림 기준은 프로젝트의 보완 설계이며 공식 문항·검증척도에서 가져온 기준이 아닙니다.

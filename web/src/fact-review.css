@@ -1,0 +1,10 @@
+.review-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; }
+.review-heading h2 { margin: 0; }
+.review-heading .secondary { width: auto; }
+.fact-review form { margin-top: 18px; }
+.fact-review fieldset { min-width: 0; border: 1px solid var(--border); border-radius: 12px; padding: 20px; }
+.fact-review label { display: block; margin-top: 16px; }
+.fact-review select, .fact-review input, .fact-review textarea { width: 100%; max-width: 100%; }
+.fact-review blockquote { margin: 16px 0; padding: 12px 16px; border-left: 3px solid var(--primary); background: var(--soft); white-space: pre-wrap; overflow-wrap: anywhere; }
+.fact-review details { margin-top: 20px; }
+.fact-review details p { overflow-wrap: anywhere; }

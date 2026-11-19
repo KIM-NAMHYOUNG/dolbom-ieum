@@ -1,10 +1,25 @@
+import { preparePcmCapture } from "./pcmCapture";
+import { request } from "./api";
+import { parseTranscript, type Transcript } from "./transcript";
+
+export type RecordingAudio = { blob: Blob; filename: string; seconds: number; audioKey?: string };
+export type RecordingSnapshot = RecordingAudio & { audioKey: string };
 export type Recording = {
   startedAt: number;
-  stop: () => Promise<{ blob: Blob; filename: string; seconds: number }>;
+  speechDetected: () => boolean | null;
+  stop: () => Promise<RecordingAudio>;
+  snapshot?: () => Promise<RecordingSnapshot>;
   cancel: () => void;
 };
 
-type Transcript = { text: string; provider: string; ms: number };
+export type RecordingOptions = {
+  signal?: AbortSignal;
+  onQuiet?: () => void;
+  onInterrupted?: (error: Error) => void;
+  onCandidate?: (snapshot: RecordingSnapshot) => void;
+  onSpeechResumed?: () => void;
+  onLimit?: () => void;
+};
 
 async function checkResponse(response: Response): Promise<Response> {
   if (response.status === 401) {
@@ -32,15 +47,124 @@ export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "오류가 생겼습니다. 다시 눌러 주세요.";
 }
 
-export async function startRecording(): Promise<Recording> {
-  if (typeof MediaRecorder === "undefined") {
+function prepareSilenceMonitor(onQuiet: () => void) {
+  if (typeof AudioContext === "undefined") return null;
+  try {
+    const context = new AudioContext();
+    // Resume while still handling the button gesture, before waiting for microphone permission.
+    void context.resume().catch(() => {});
+    let source: MediaStreamAudioSourceNode | null = null;
+    let frame = 0;
+    let heardSpeech = false;
+    let analysed = false;
+    return {
+      start(stream: MediaStream) {
+        try {
+          source = context.createMediaStreamSource(stream);
+          const analyser = context.createAnalyser();
+          analyser.fftSize = 512;
+          source.connect(analyser);
+          const samples = new Float32Array(analyser.fftSize);
+          let soundStart: number | null = null;
+          let lastSound = 0;
+          function check(now: number) {
+            if (context.state === "running") {
+              analysed = true;
+              analyser.getFloatTimeDomainData(samples);
+              const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
+              if (rms >= 0.018) {
+                soundStart ??= now;
+                if (now - soundStart >= 120) heardSpeech = true;
+                lastSound = now;
+              } else {
+                soundStart = null;
+                if (heardSpeech && now - lastSound >= 1800) { onQuiet(); return; }
+              }
+            }
+            frame = requestAnimationFrame(check);
+          }
+          frame = requestAnimationFrame(check);
+        } catch {
+          // The button still stops recording if analyser setup is unavailable.
+        }
+      },
+      speechDetected() { return analysed ? heardSpeech : null; },
+      close() {
+        cancelAnimationFrame(frame);
+        source?.disconnect();
+        if (context.state !== "closed") void context.close().catch(() => {});
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+// Open the device and load the worklet ahead of the turn. Keep its audio track
+// muted and disconnected from the recorder until the prompt has finished.
+export function primeRecording(options: RecordingOptions & { signal: AbortSignal }): () => Promise<Recording> {
+  let begin!: () => void;
+  const turnStart = new Promise<void>((resolve) => { begin = resolve; });
+  options.signal.addEventListener("abort", begin, { once: true });
+  const recording = startRecording(options, turnStart).finally(() => options.signal.removeEventListener("abort", begin));
+  // Permission can be denied while the question is still playing. Report it
+  // when the listening turn begins, without interrupting the spoken question.
+  void recording.catch(() => {});
+  return () => { begin(); return recording; };
+}
+
+export async function startRecording(options: RecordingOptions = {}, turnStart?: Promise<void>): Promise<Recording> {
+  const pcm = preparePcmCapture(options);
+  if (!pcm && typeof MediaRecorder === "undefined") {
     throw new Error("이 브라우저는 음성 녹음을 지원하지 않습니다. 최신 Safari 또는 Chrome을 이용해 주세요.");
   }
   if (!navigator.mediaDevices?.getUserMedia) {
+    pcm?.close();
     throw new Error("마이크를 사용할 수 없습니다. 보안 연결(HTTPS)로 접속해 주세요.");
   }
-  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  let monitor = !pcm && options.onQuiet ? prepareSilenceMonitor(options.onQuiet) : null;
+  function closeMonitor() { monitor?.close(); }
+  let acquiredStream: MediaStream | null = null;
+  function abortSetup() {
+    closeMonitor();
+    pcm?.close();
+    acquiredStream?.getTracks().forEach((track) => track.stop());
+  }
+  options.signal?.addEventListener("abort", abortSetup, { once: true });
+  let stream: MediaStream;
   try {
+    options.signal?.throwIfAborted();
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    acquiredStream = stream;
+  } catch (error) {
+    options.signal?.removeEventListener("abort", abortSetup);
+    closeMonitor();
+    pcm?.close();
+    throw error;
+  }
+  try {
+    options.signal?.throwIfAborted();
+    if (turnStart) {
+      for (const track of stream.getAudioTracks()) track.enabled = false;
+      await turnStart;
+      options.signal?.throwIfAborted();
+      for (const track of stream.getAudioTracks()) track.enabled = true;
+    }
+    if (pcm) {
+      try {
+        const capture = await pcm.start(stream);
+        options.signal?.removeEventListener("abort", abortSetup);
+        return capture;
+      }
+      catch (error) {
+        pcm.close();
+        options.signal?.throwIfAborted();
+        if (typeof MediaRecorder === "undefined") throw error;
+      }
+    }
+    // Unsupported worklet/sample-rate/browser uses the existing recorder and
+    // 1.8-second endpoint. It never produces speculative snapshots.
+    monitor ??= options.onQuiet ? prepareSilenceMonitor(options.onQuiet) : null;
     const mimeType = ["audio/webm;codecs=opus", "audio/mp4"].find((candidate) =>
       MediaRecorder.isTypeSupported(candidate),
     );
@@ -49,28 +173,44 @@ export async function startRecording(): Promise<Recording> {
       : new MediaRecorder(stream);
     const chunks: Blob[] = [];
     let recordingError: Error | null = null;
+    function interrupted() {
+      if (recordingError) return;
+      recordingError = new Error("녹음이 중단됐어요. 마이크를 확인하고 다시 말씀해 주세요.");
+      options.onInterrupted?.(recordingError);
+    }
+    function cleanup() {
+      options.signal?.removeEventListener("abort", abortSetup);
+      closeMonitor();
+      for (const track of stream.getTracks()) {
+        track.removeEventListener("ended", interrupted);
+        track.stop();
+      }
+    }
     recorder.addEventListener("dataavailable", (event) => {
       if (event.data.size > 0) chunks.push(event.data);
     });
     recorder.addEventListener("error", () => {
-      recordingError = new Error("녹음이 중단되었습니다. 마이크를 확인하고 다시 눌러 주세요.");
-      stream.getTracks().forEach((track) => track.stop());
+      interrupted();
+      cleanup();
     });
+    for (const track of stream.getTracks()) track.addEventListener("ended", interrupted);
     const finished = new Promise<void>((resolve) => {
       recorder.addEventListener("stop", () => resolve(), { once: true });
     });
     recorder.start();
     const startedAt = performance.now();
+    monitor?.start(stream);
     return {
       startedAt,
+      speechDetected: () => monitor?.speechDetected() ?? null,
       cancel() {
         if (recorder.state !== "inactive") recorder.stop();
-        stream.getTracks().forEach((track) => track.stop());
+        cleanup();
       },
       async stop() {
         const seconds = (performance.now() - startedAt) / 1000;
         if (recorder.state !== "inactive") recorder.stop();
-        stream.getTracks().forEach((track) => track.stop());
+        cleanup();
         await finished;
         if (recordingError) throw recordingError;
         const actualType = recorder.mimeType || chunks[0]?.type || "application/octet-stream";
@@ -90,6 +230,9 @@ export async function startRecording(): Promise<Recording> {
       },
     };
   } catch (error) {
+    options.signal?.removeEventListener("abort", abortSetup);
+    closeMonitor();
+    pcm?.close();
     stream.getTracks().forEach((track) => track.stop());
     throw error;
   }
@@ -106,27 +249,14 @@ export async function transcribe({
 }): Promise<Transcript> {
   const body = new FormData();
   body.append("audio", blob, filename);
-  const response = await checkResponse(await fetch("/api/voice/transcribe", {
-    method: "POST", body, signal, credentials: "same-origin",
-  }));
-  const value: unknown = await response.json();
-  if (
-    typeof value !== "object" || value === null ||
-    !("text" in value) || typeof value.text !== "string" ||
-    !("provider" in value) || typeof value.provider !== "string" ||
-    !("ms" in value) || typeof value.ms !== "number" ||
-    !Number.isInteger(value.ms) || value.ms < 0
-  ) {
-    throw new Error("서버의 음성 인식 응답을 읽을 수 없습니다. 다시 눌러 주세요.");
-  }
-  return { text: value.text, provider: value.provider, ms: value.ms };
+  return request({ path: "/api/voice/transcribe", method: "POST", body, signal, timeoutMs: 15_000, parse: parseTranscript });
 }
 
-export async function synthesize({ text, signal }: { text: string; signal: AbortSignal }) {
+export async function synthesize({ text, preparedId, signal }: { text: string; preparedId?: string; signal: AbortSignal }) {
   const response = await checkResponse(await fetch("/api/voice/speak", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text, prepared_id: preparedId }),
     credentials: "same-origin",
     signal,
   }));

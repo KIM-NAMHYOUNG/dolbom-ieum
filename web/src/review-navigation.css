@@ -1,0 +1,66 @@
+html:root {
+  --app-content-width: min(1280px, calc(100% - 88px));
+  --app-header-height: 66px;
+  --app-title-size: clamp(30px, 2.7vw, 38px);
+  --app-ink: #243544;
+  --app-muted: #536370;
+  --app-line: #d7dfe4;
+  --app-soft: #f4f6f7;
+  --app-font: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  background: white;
+  scrollbar-gutter: stable;
+}
+body:has(.review-navigation) { background: white; }
+.review-navigation {
+  margin: 0;
+  color: var(--app-ink);
+  background: white;
+  border-bottom: 1px solid #dbe0e3;
+  font: 500 15px/1.4 var(--app-font);
+}
+.review-navigation-inner {
+  width: var(--app-content-width);
+  min-height: 65px;
+  margin: 0 auto;
+  display: flex;
+  align-items: stretch;
+  gap: 52px;
+}
+.review-navigation a { color: inherit; text-decoration: none; }
+.review-navigation a:focus-visible { outline: 3px solid #32698d; outline-offset: -2px; }
+.review-brand, .review-navigation nav, .review-navigation nav a, .review-desk-link {
+  display: flex;
+  align-items: center;
+}
+.review-brand { gap: 10px; font-size: 24px; font-weight: 750; letter-spacing: -.055em; }
+.review-brand-icon { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; background: #253746; color: white; }
+.review-brand-icon svg { transform: rotate(-43deg); }
+.review-navigation nav { gap: 30px; }
+.review-navigation nav a { align-self: stretch; border-bottom: 3px solid transparent; padding: 3px 2px 0; }
+.review-navigation nav a[aria-current="page"], .review-desk-link[aria-current="page"] { border-color: #273746; font-weight: 750; }
+.review-navigation nav a:hover, .review-desk-link:hover { color: #125877; }
+.review-desk-link { margin-left: auto; font-size: 14px; padding-top: 3px; border-bottom: 3px solid transparent; }
+@media (max-width: 950px) {
+  html:root { --app-content-width: calc(100% - 48px); }
+}
+@media (max-width: 760px) {
+  html:root { --app-content-width: calc(100% - 32px); }
+}
+@media (max-width: 700px) {
+  .review-navigation-inner { gap: 22px; min-height: 58px; }
+  .review-brand { font-size: 20px; gap: 7px; }
+  .review-navigation nav { gap: 16px; }
+}
+@media (max-width: 540px) {
+  .review-navigation-inner { display: grid; grid-template-columns: 1fr auto; gap: 0; }
+  .review-brand, .review-desk-link { min-height: 48px; }
+  .review-brand-icon { width: 28px; height: 28px; }
+  .review-desk-link { grid-area: 1 / 2; }
+  .review-navigation nav { grid-column: 1 / -1; flex-wrap: wrap; min-height: 44px; gap: 0 clamp(12px, 4vw, 24px); }
+  .review-navigation nav a { min-height: 44px; }
+}
+@media (max-width: 360px) {
+  .review-navigation nav { gap: 0 8px; font-size: 14px; }
+  .review-navigation nav a { padding-inline: 0; }
+}
+@media print { .review-navigation { display: none; } }

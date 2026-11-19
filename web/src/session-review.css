@@ -1,0 +1,128 @@
+html:has(.srv-page), body:has(.srv-page) { background: #fff; }
+
+.srv-page {
+  --srv-ink: #233340;
+  --srv-muted: #54616c;
+  --srv-line: #d9dfe2;
+  --srv-link: #293e4c;
+  width: var(--app-content-width);
+  max-width: none;
+  margin: 0 auto;
+  padding: 40px 0 28px;
+  color: var(--srv-ink);
+  background: #fff;
+  font: 15px/1.55 "Noto Sans KR", "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+.srv-page :is(h1,h2,h3,p,header,aside) { margin: 0; }
+.srv-page :is(h1,h2,h3,label,th,strong) { font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
+.srv-page h1 { font-size: var(--app-title-size); font-weight: 750; line-height: 1.35; letter-spacing: -.045em; }
+.srv-page h2 { font-size: 21px; line-height: 1.4; font-weight: 700; letter-spacing: -.045em; }
+.srv-page h3 { font-size: 21px; line-height: 1.45; letter-spacing: -.035em; }
+.srv-page section { margin: 0; border: 0; border-radius: 0; background: transparent; }
+.srv-page button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  width: auto; min-width: 0; min-height: 38px; padding: 5px 12px;
+  color: var(--srv-link); background: #fff; border: 1px solid #bcc6cc; border-radius: 4px;
+  font: inherit; font-weight: 600; line-height: 1.35; cursor: pointer;
+}
+.srv-page button:enabled:hover { background: #f0f4f6; }
+.srv-page button:disabled { background: #f4f6f7; color: #6d767d; border-color: #d8dfe2; cursor: default; }
+.srv-page :is(button,a,textarea):focus-visible,
+.srv-evidence:focus-visible { outline: 3px solid #30708e; outline-offset: 3px; }
+.srv-page label { margin: 0; font-size: 15px; font-weight: 650; }
+.srv-page textarea {
+  display: block; width: 100%; min-width: 0; max-width: 100%; min-height: 44px;
+  margin: 0; padding: 12px 14px; border: 1px solid #bfc8ce; border-radius: 5px;
+  color: var(--srv-ink); background: #fff; font: inherit; line-height: 1.55; resize: vertical;
+}
+.srv-page textarea::placeholder { color: #68747d; }
+.srv-page textarea:read-only, .srv-page textarea:disabled { background: #f7f8f9; color: var(--srv-muted); }
+.srv-page .srv-title-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.srv-status {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 5px; padding: 4px 11px;
+  border: 1px solid var(--srv-line); border-radius: 20px; white-space: nowrap;
+  font-size: 13px; font-weight: 650; line-height: 1.45;
+}
+.srv-status::before { content: ""; width: 6px; height: 6px; background: currentColor; border-radius: 50%; }
+.srv-page .srv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; margin-top: 7px; color: var(--srv-muted); font-size: 15px; }
+.srv-meta > * + *::before { content: "·"; margin-right: 8px; }
+.srv-page .srv-workspace { margin-top: 29px; border-top: 2px solid var(--srv-ink); }
+.srv-split { display: grid; grid-template-columns: minmax(0, 2.22fr) minmax(290px, 1fr); }
+.srv-page .srv-checklist { min-width: 0; padding: 32px 0 0; }
+.srv-page .srv-split .srv-checklist { padding-right: 34px; }
+.srv-heading-row { display: flex; min-height: 33px; align-items: center; justify-content: space-between; gap: 8px; }
+.srv-heading-row > span { color: var(--srv-muted); font-size: 13px; white-space: nowrap; }
+.srv-page .srv-rows { width: 100%; margin: 14px 0 0; border: 0; border-collapse: collapse; table-layout: fixed; font-size: 15px; text-align: left; }
+.srv-rows thead { background: #f4f6f7; }
+.srv-rows th, .srv-rows td { padding: 11px 15px; vertical-align: middle; overflow-wrap: anywhere; }
+.srv-rows thead th { height: 40px; color: var(--srv-muted); font-size: 13px; font-weight: 650; }
+.srv-rows thead th:first-child { width: 21%; }
+.srv-rows thead th:last-child { width: 113px; text-align: right; }
+.srv-rows tbody tr { height: 66px; border-bottom: 1px solid var(--srv-line); }
+.srv-rows tbody th { font-weight: 675; }
+.srv-rows tbody td:last-child { text-align: right; }
+.srv-rows .srv-selected { background: #f0f3f5; box-shadow: inset 2px 0 var(--srv-ink); }
+.srv-summary { display: flex; align-items: center; gap: 6px; }
+.srv-summary span { white-space: pre-wrap; }
+.srv-page :is(.srv-pencil,.srv-icon,.srv-source-link) { border: 0; background: transparent; }
+.srv-page .srv-pencil { flex: 0 0 26px; width: 26px; min-height: 29px; padding: 4px; color: #5c6974; }
+@media (hover: hover) {
+  .srv-pencil { opacity: .62; }
+  .srv-summary:hover .srv-pencil, .srv-pencil:focus-visible { opacity: 1; }
+}
+.srv-page .srv-source-link { min-height: 40px; padding: 2px 0 2px 4px; gap: 1px; font-size: 14px; font-weight: 650; white-space: nowrap; }
+.srv-page .srv-source-link:hover { text-decoration: underline; }
+.srv-no-source { color: var(--srv-muted); font-size: 14px; }
+.srv-edit > div,.srv-actions,.srv-confirm > div { display: flex; justify-content: flex-end; gap: 8px; }
+.srv-edit > div { margin-top: 6px; }
+.srv-edit button { min-height: 30px; padding: 3px 8px; font-size: 13px; }
+.srv-page .srv-note { margin-top: 36px; }
+.srv-page .srv-note label { display: block; margin-bottom: 10px; font-size: 16px; }
+.srv-note textarea { min-height: 122px; }
+.srv-actions { margin-top: 16px; }
+.srv-actions button { min-height: 42px; padding: 8px 16px; font-size: 15px; }
+.srv-page .srv-primary { background: #283946; color: #fff; border-color: #283946; }
+.srv-page .srv-primary:enabled:hover { background: #152630; }
+.srv-confirm { width: 100%; padding: 14px 16px; border: 1px solid var(--srv-line); border-radius: 4px; }
+.srv-confirm p { margin-bottom: 10px; }
+.srv-page .srv-evidence { min-width: 0; padding: 32px 0 0 30px; border-left: 1px solid var(--srv-line); }
+.srv-page .srv-icon { width: 36px; min-height: 36px; padding: 0; }
+.srv-evidence-item { margin-top: 16px; padding: 23px 0; border-block: 1px solid var(--srv-line); }
+.srv-evidence-item small { display: block; margin-bottom: 5px; font-size: 13px; color: var(--srv-muted); }
+.srv-turn { padding: 22px 0 23px; }
+.srv-turn + .srv-turn { border-top: 1px solid var(--srv-line); }
+.srv-turn > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; font-size: 13px; }
+.srv-turn time,.srv-turn > div > span { font: 12px/1.5 ui-monospace, monospace; color: var(--srv-muted); font-variant-numeric: tabular-nums; }
+.srv-turn p { margin-top: 7px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.srv-page .srv-empty, .srv-page .srv-readonly, .srv-page .srv-notice { margin-top: 16px; }
+.srv-empty { padding: 20px 0; border-block: 1px solid var(--srv-line); }
+.srv-readonly { color: var(--srv-muted); font-size: 14px; }
+.srv-page .srv-readonly button { margin-left: 10px; min-height: 32px; font-size: 13px; }
+.srv-notice > button { margin-top: 8px; }
+.srv-footer { display: flex; flex-wrap: wrap; gap: 14px 22px; margin-top: 32px; }
+.srv-page .srv-footer a { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--srv-muted); }
+.srv-load p { margin: 16px 0; }
+.srv-sr { position: absolute; width: 1px; height: 1px; padding: 0; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
+
+@media (max-width: 950px) {
+  .srv-split { grid-template-columns: minmax(0, 1.8fr) minmax(235px, 1fr); }
+  .srv-page .srv-split .srv-checklist { padding-right: 18px; }
+  .srv-page .srv-evidence { padding-left: 18px; }
+  .srv-rows td,.srv-rows th { padding-inline: 10px; }
+  .srv-rows thead th:last-child { width: 86px; }
+}
+@media (max-width: 760px) {
+  .srv-page { padding: 24px 0; }
+  .srv-page .srv-workspace { margin-top: 21px; }
+  .srv-split { display: block; }
+  .srv-page .srv-checklist,.srv-page .srv-split .srv-checklist { padding: 16px 0 0; }
+  .srv-page .srv-evidence { margin-top: 24px; padding: 16px 0 0; border: 0; border-top: 1px solid var(--srv-line); scroll-margin-top: 12px; }
+  .srv-page h2 { font-size: 19px; }
+  .srv-rows thead th:first-child { width: 24%; }
+  .srv-rows thead th:last-child { width: 74px; }
+  .srv-rows td,.srv-rows th { padding-inline: 8px; }
+  .srv-page .srv-source-link { font-size: 13px; }
+  .srv-summary { gap: 2px; flex-wrap: wrap; }
+  .srv-page .srv-note { margin-top: 23px; }
+  .srv-meta,.srv-rows { font-size: 14px; }
+}

@@ -1,0 +1,83 @@
+main.care-home {
+  width: var(--app-content-width);
+  max-width: none;
+  margin-inline: auto;
+  padding: 40px 0 64px;
+  color: var(--app-ink);
+  font: 400 18px/1.55 var(--app-font);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.care-home :is(h1, h2, p) { margin: 0; }
+.care-home a { color: inherit; text-decoration: none; touch-action: manipulation; }
+.care-home a:focus-visible { outline: 3px solid #32698d; outline-offset: 3px; }
+
+.care-intro {
+  margin: 0;
+  padding-bottom: 28px;
+  border-bottom: 2px solid #354350;
+}
+.care-intro h1 { font-size: var(--app-title-size); line-height: 1.35; letter-spacing: -.045em; }
+.care-intro p { margin-top: 8px; color: #52616e; }
+
+.care-home .care-call {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 0;
+  padding: 32px 0;
+  border: 0;
+  border-bottom: 1px solid #c9d2d9;
+  border-radius: 0;
+  background: #fff;
+}
+.care-call h2 { font-size: 27px; line-height: 1.35; letter-spacing: -.035em; }
+.care-call p { margin-top: 6px; color: #475866; }
+.care-home .care-invite {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 11px 20px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: #283a49;
+  color: #fff;
+  font-weight: 700;
+}
+
+.care-options a {
+  display: grid;
+  grid-template-columns: minmax(170px, 24%) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  min-height: 80px;
+  padding: 17px 2px;
+  border-bottom: 1px solid #d6dde2;
+}
+.care-options strong { font-size: 21px; letter-spacing: -.035em; }
+.care-options span { color: #52616e; }
+.care-options svg { color: #445969; }
+
+@media (hover: hover) {
+  .care-invite:hover { background: #192b3a; }
+  .care-options a:hover { background: #f6f8f9; }
+  .care-options a:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+}
+
+@media (max-width: 700px) {
+  main.care-home { padding-block: 26px 48px; }
+  .care-intro { padding-bottom: 22px; }
+  .care-home .care-call { flex-direction: column; align-items: stretch; gap: 16px; padding-block: 22px; }
+  .care-call h2 { font-size: 24px; }
+  .care-options a { grid-template-columns: minmax(0, 1fr) auto; gap: 3px 16px; padding-block: 17px; }
+  .care-options span { grid-area: 2 / 1; font-size: 17px; }
+  .care-options svg { grid-area: 1 / 2 / 3; }
+}
+
+@media (forced-colors: active) {
+  .care-home .care-invite { border-color: LinkText; }
+}

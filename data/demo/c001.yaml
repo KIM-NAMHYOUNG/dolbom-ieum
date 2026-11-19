@@ -1,0 +1,48 @@
+# 시연용 가상 대화. 날짜는 실행일(한국 시각)을 기준으로 정한다.
+client_id: c001
+visits:
+  - id: demo-c001-01
+    days_ago: 14
+    turns:
+      - {index: 0, speaker: ai, text: "어르신, 요즘 하루에 몇 끼 정도 드세요?"}
+      - {index: 1, speaker: elder, text: "요새는 아침, 점심, 저녁 세 끼 다 먹어요."}
+      - {index: 2, speaker: ai, text: "이번 주에 도시락은 잘 받으셨어요?"}
+      - {index: 3, speaker: elder, text: "이번 주에 도시락 잘 받았어요."}
+      - {index: 4, speaker: ai, text: "말씀해 주셔서 고마워요. 다음에 또 안부 여쭐게요."}
+    facts:
+      - {domain: meal, item: meals_per_day, value: 3, certainty: confirmed, period: since_last, evidence_turn: 1, evidence_quote: "요새는 아침, 점심, 저녁 세 끼 다 먹어요."}
+      - {domain: service_use, item: service_received, value: true, certainty: confirmed, period: since_last, evidence_turn: 3, evidence_quote: "이번 주에 도시락 잘 받았어요."}
+  - id: demo-c001-02
+    days_ago: 7
+    turns:
+      - {index: 0, speaker: ai, text: "어르신, 요즘 하루에 몇 끼 정도 드세요?"}
+      - {index: 1, speaker: elder, text: "요즘엔 아침을 거르고 하루 두 끼 먹어요."}
+      - {index: 2, speaker: ai, text: "지난번 통화 이후로 넘어지신 적은 없으세요?"}
+      - {index: 3, speaker: elder, text: "지난번 통화하고 나선 넘어진 적 없어요."}
+      - {index: 4, speaker: ai, text: "말씀해 주셔서 고마워요. 다음에 또 안부 여쭐게요."}
+    facts:
+      - {domain: meal, item: meals_per_day, value: 2, certainty: confirmed, period: since_last, evidence_turn: 1, evidence_quote: "요즘엔 아침을 거르고 하루 두 끼 먹어요."}
+      - {domain: fall_safety, item: fell, value: false, certainty: confirmed, period: since_last, evidence_turn: 3, evidence_quote: "지난번 통화하고 나선 넘어진 적 없어요."}
+  - id: demo-c001-03
+    days_ago: 1
+    turns:
+      - {index: 0, speaker: ai, text: "어르신, 요즘 하루에 몇 끼 정도 드세요?"}
+      - {index: 1, speaker: elder, text: "며칠 전부터 하루에 한 끼 먹어요."}
+      - {index: 2, speaker: ai, text: "이번 주에 도시락은 잘 받으셨어요?"}
+      - {index: 3, speaker: elder, text: "도시락은 이번 주에도 제때 왔어요."}
+      - {index: 4, speaker: ai, text: "도시락 서비스는 마음에 드세요?"}
+      - {index: 5, speaker: elder, text: "도시락은 먹기 편해서 만족해요."}
+      - {index: 6, speaker: ai, text: "지난번 통화 이후로 넘어지신 적은 없으세요?"}
+      - {index: 7, speaker: elder, text: "그저께 현관 문턱에 걸려 넘어졌어요. 혼자 일어났어요."}
+      - {index: 8, speaker: ai, text: "요즘 집 안에서 다니실 때는 어떠세요?"}
+      - {index: 9, speaker: elder, text: "방에서 부엌 갈 때는 중간에 한 번씩 서서 쉬어요."}
+      - {index: 10, speaker: ai, text: "어젯밤에는 잘 주무셨어요?"}
+      - {index: 11, speaker: elder, text: "글쎄요, 어땠는지 잘 모르겠네요."}
+      - {index: 12, speaker: ai, text: "말씀해 주셔서 고마워요. 다음에 또 안부 여쭐게요."}
+    facts:
+      - {domain: meal, item: meals_per_day, value: 1, certainty: confirmed, period: since_last, evidence_turn: 1, evidence_quote: "며칠 전부터 하루에 한 끼 먹어요."}
+      - {domain: service_use, item: service_received, value: true, certainty: confirmed, period: since_last, evidence_turn: 3, evidence_quote: "도시락은 이번 주에도 제때 왔어요."}
+      - {domain: service_use, item: dissatisfaction, value: 1, certainty: confirmed, period: since_last, evidence_turn: 5, evidence_quote: "도시락은 먹기 편해서 만족해요."}
+      - {domain: fall_safety, item: fell, value: true, certainty: confirmed, period: since_last, evidence_turn: 7, evidence_quote: "그저께 현관 문턱에 걸려 넘어졌어요."}
+      - {domain: mobility, item: walking_difficulty, value: 2, certainty: inferred, period: since_last, evidence_turn: 9, evidence_quote: "방에서 부엌 갈 때는 중간에 한 번씩 서서 쉬어요."}
+      - {domain: sleep, item: sleep_quality, value: null, certainty: unconfirmed, period: today, evidence_turn: null, evidence_quote: null}

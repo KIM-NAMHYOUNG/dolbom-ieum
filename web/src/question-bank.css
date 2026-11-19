@@ -1,0 +1,17 @@
+.question-bank summary { min-height: 48px; padding: 10px 0; cursor: pointer; font-weight: 750; color: var(--primary); overflow-wrap: anywhere; }
+.question-bank summary:focus-visible { outline: 5px solid var(--focus); outline-offset: 4px; }
+.question-bank-notice { padding: 14px 16px; border-left: 4px solid var(--accent); background: var(--soft); }
+.question-bank select { max-width: 480px; }
+.question-bank .question-bank-list { list-style: none; padding: 0; margin: 0; }
+.question-bank-list > li { min-width: 0; padding: 20px 0; border-top: 1px solid var(--border); }
+.question-bank-list h3 { margin: 14px 0 6px; }
+.question-bank-text { font-weight: 700; white-space: pre-wrap; }
+.question-bank-id { font-size: .85em; color: var(--muted); overflow-wrap: anywhere; }
+.question-bank dl { grid-template-columns: max-content minmax(0, 1fr); gap: 6px 16px; }
+.question-bank dd { overflow-wrap: anywhere; }
+.question-bank-reference { margin-top: 12px; padding: 4px 14px; border-radius: 10px; background: var(--soft); }
+.question-bank-reference li + li, .question-bank-sources li + li { margin-top: 18px; }
+.question-bank-reference p { margin: 8px 0; }
+.question-bank-sources { margin-top: 20px; border-top: 1px solid var(--border); }
+.question-bank .secondary { width: auto; }
+@media (max-width: 600px) { .question-bank-reference { padding-inline: 10px; } .question-bank dl { gap: 6px 10px; } }

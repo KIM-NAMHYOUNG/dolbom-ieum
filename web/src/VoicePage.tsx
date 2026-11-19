@@ -113,10 +113,9 @@ export default function VoicePage() {
 
   const view = presentation(state);
   return (
-    <main>
+    <main className="voice-test-page">
       <header>
-        <p className="eyebrow">돌봄이음</p>
-        <h1>편하게 말씀해 주세요</h1>
+        <h1>음성 시험</h1>
         <p>말씀을 글로 보여 드리고, 소리로 다시 읽어 드려요.</p>
       </header>
       <section aria-label="음성 확인">

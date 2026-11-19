@@ -1,0 +1,166 @@
+body.checkin-screen, body:has(.voice-test-page) { background: #fff; }
+
+main:is(.voice-test-page, .webcall-page, .checkin-page) {
+  --call-ink: var(--app-ink);
+  --call-action: var(--app-ink);
+  --call-muted: var(--app-muted);
+  --call-line: var(--app-line);
+  --chat-ink: var(--app-ink);
+  --chat-blue: var(--app-ink);
+  --chat-muted: var(--app-muted);
+  --chat-line: var(--app-line);
+  --chat-paper: #fff;
+  font-family: var(--app-font);
+  color: var(--app-ink);
+}
+
+main.voice-test-page,
+main.webcall-page,
+main.checkin-page:not(.has-session) {
+  width: var(--app-content-width);
+  max-width: none;
+  margin-inline: auto;
+  padding: 40px 0 64px;
+}
+
+main.checkin-page:not(.has-session):has(.checkin-setup) { display: block; }
+.voice-test-page > header,
+.webcall-page .webcall-heading,
+.checkin-page .checkin-intro {
+  display: block;
+  margin: 0 0 28px;
+  padding-bottom: 26px;
+  border-bottom: 2px solid var(--app-ink);
+}
+.voice-test-page > header h1,
+.webcall-heading h1,
+.checkin-intro h1 {
+  margin: 0;
+  color: var(--app-ink);
+  font-size: var(--app-title-size);
+  font-weight: 750;
+  line-height: 1.3;
+  letter-spacing: -.045em;
+}
+.voice-test-page > header p,
+.webcall-heading .helper,
+.checkin-intro p {
+  max-width: none;
+  margin: 8px 0 0;
+  color: var(--app-muted);
+  font-size: 18px;
+  line-height: 1.55;
+}
+
+/* The call lobby uses the same ruled sections as the call list. */
+.webcall-panels > .webcall-setup {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  grid-template-columns: minmax(190px, .6fr) minmax(0, 1.4fr);
+}
+.webcall-setup .receiver-face {
+  display: flex;
+  flex-flow: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 0 24px 24px 0;
+  background: transparent;
+  color: var(--app-ink);
+}
+.webcall-page .receiver-face .webcall-section-title { color: inherit; font-size: 25px; }
+.receiver-face .receiver-handset { display: none; }
+.receiver-face .webcall-reception { align-self: flex-start; color: var(--app-muted); }
+.receiver-face .webcall-reception[data-enabled="true"] { color: #215742; }
+.webcall-setup .receiver-controls {
+  justify-content: flex-start;
+  width: min(100%, 710px);
+  padding: 0 0 24px;
+}
+.webcall-page :is(select,input[type="datetime-local"]),
+.webcall-panels :is(button,button.secondary,.webcall-book),
+.webcall-page .webcall-options { border-radius: 5px; }
+.webcall-panels .webcall-book:not(:disabled) { background: #fff; border-color: var(--app-ink); }
+.webcall-setup .webcall-advanced { padding-inline: 0; background: #fff; }
+.webcall-start [role="status"], .webcall-page :is(.webcall-pending,.webcall-notice) {
+  color: var(--app-ink);
+  background: var(--app-soft);
+  border-color: var(--app-line);
+}
+.webcall-page .webcall-dot.enabled { background: #215742; box-shadow: none; }
+
+.checkin-intro .chat-avatar { display: none; }
+.checkin-page .checkin-setup {
+  width: min(100%, 700px);
+  border: 0;
+  padding: 0;
+}
+.checkin-page .checkin-methods { border-radius: 5px; background: var(--app-soft); }
+.checkin-setup .checkin-methods label:has(input:checked) { border-color: #85939e; box-shadow: none; }
+.checkin-setup .checkin-methods label,
+.checkin-setup > select,
+.checkin-page .checkin-setup > button { border-radius: 4px; }
+
+main.checkin-page.has-session {
+  width: var(--app-content-width);
+  max-width: none;
+  padding-inline: 0;
+  height: calc(var(--chat-viewport-height, 100dvh) - var(--app-header-height, 66px));
+}
+.checkin-page .chat-shell { border-radius: 5px; }
+.chat-shell .chat-log-wrap { background: #fff; }
+.chat-shell .web-call-identity .chat-avatar { color: var(--app-ink); background: #e9eef0; }
+.chat-shell .web-call-timer { color: #f5f6f7; }
+.chat-message-row .bubble:not(.elder),
+.chat-shell .chat-mic-button,
+.chat-shell .chat-footer .checkin-voice:not([data-review]),
+.chat-shell .checkin-resume,
+.chat-shell .checkin-outcome.outcome-completed { background: var(--app-soft); }
+
+main.voice-test-page {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  align-items: start;
+  column-gap: 52px;
+  font-size: 19px;
+  line-height: 1.55;
+}
+.voice-test-page > header { grid-column: 1 / -1; }
+.voice-test-page > section { min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; }
+.voice-test-page > section + section { padding-left: 32px; border-left: 1px solid var(--app-line); }
+.voice-test-page .status { min-height: 0; margin-bottom: 16px; font-weight: 650; }
+.voice-test-page button {
+  min-height: 58px;
+  padding: 12px 18px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: var(--app-ink);
+  font-size: 21px;
+}
+.voice-test-page button:disabled { background: #566276; }
+.voice-test-page button.recording { background: #9b241e; }
+.voice-test-page button:focus-visible { outline: 3px solid #426c8c; outline-offset: 3px; }
+.voice-test-page h2 { font-size: 23px; line-height: 1.35; letter-spacing: -.025em; }
+.voice-test-page .transcript { padding: 18px; border-radius: 4px; background: var(--app-soft); }
+.voice-test-page .transcript p { margin-bottom: 0; font-size: 20px; }
+.voice-test-page .turns li { border-color: var(--app-line); }
+
+@media (max-width: 760px) {
+  .webcall-panels > .webcall-setup, main.voice-test-page { grid-template-columns: minmax(0,1fr); }
+  .voice-test-page > section + section { margin-top: 26px; padding: 20px 0 0; border-left: 0; border-top: 1px solid var(--app-line); }
+}
+
+@media (max-width: 700px) {
+  main.voice-test-page, main.webcall-page, main.checkin-page:not(.has-session) { padding-block: 26px 44px; }
+  .voice-test-page > header,.webcall-page .webcall-heading,.checkin-page .checkin-intro { margin-bottom: 22px; padding-bottom: 20px; }
+  .voice-test-page > header p,.webcall-heading .helper,.checkin-intro p { font-size: 17px; }
+}
+@media (max-width: 600px) {
+  main.checkin-page.has-session { width: 100%; }
+  .checkin-page .chat-shell { border-radius: 0; }
+}
+
+@media (prefers-contrast: more) {
+  .voice-test-page > section + section,.webcall-setup .webcall-advanced,.checkin-setup .checkin-methods { border-color: currentColor; }
+}

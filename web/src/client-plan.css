@@ -1,0 +1,20 @@
+.client-plan-editor form { margin-top: 24px; }
+.client-plan-editor fieldset { min-width: 0; margin: 20px 0; padding: 18px; border: 1px solid var(--border); border-radius: 12px; }
+.client-plan-editor legend { padding: 0 6px; font-weight: 750; }
+.client-plan-editor input, .client-plan-editor textarea { min-height: 48px; margin-bottom: 0; }
+.client-plan-editor textarea { display: block; width: 100%; max-width: 100%; padding: 12px; border: 2px solid var(--accent); border-radius: 10px; color: var(--ink); background: var(--surface); font: inherit; resize: vertical; }
+.client-plan-editor textarea:focus-visible { outline: 5px solid var(--focus); outline-offset: 4px; }
+.client-plan-editor label { margin: 0; }
+.client-plan-editor input[readonly] { background: var(--soft); }
+.client-plan-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.client-plan-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(100px, .55fr) auto; align-items: end; gap: 12px; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--border); }
+.client-plan-row > * { min-width: 0; }
+.client-plan-medication { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; }
+.client-plan-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.client-plan-actions .secondary, .client-plan-editor fieldset > .secondary { width: auto; }
+.client-plan-choices { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.client-plan-choices label { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; cursor: pointer; }
+.client-plan-choices input { width: 24px; min-height: 24px; height: 24px; accent-color: var(--primary); }
+.client-plan-confirm { padding: 16px; margin: 20px 0; border: 2px solid var(--focus); border-radius: 12px; background: var(--soft); }
+@media (max-width: 850px) { .client-plan-row, .client-plan-medication { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .client-plan-grid, .client-plan-row, .client-plan-medication { grid-template-columns: minmax(0, 1fr); } .client-plan-actions .secondary { width: 100%; } }

@@ -1,0 +1,142 @@
+.record-draft .draft-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-block: 14px 20px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--soft);
+}
+.record-draft .draft-source p { margin: 0; }
+.record-draft .draft-source > p { flex: 1 1 24em; }
+.record-draft .draft-source button.secondary {
+  width: auto;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-width: 1px;
+  border-radius: 8px;
+  font-size: 0.9em;
+}
+.record-draft .draft-source > div { flex-basis: 100%; }
+.record-draft .draft-source > div button { margin: 6px 8px 0 0; }
+.record-checklist-title { margin: 22px 0 10px; font-size: 1.16em; }
+.staff-page .record-checklist {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+.record-checklist-row {
+  display: grid;
+  grid-template-columns: minmax(150px, 22%) minmax(0, 1fr);
+  gap: 10px 24px;
+  padding: 16px 20px;
+}
+.record-checklist-row + .record-checklist-row { border-top: 1px solid var(--border); }
+.record-checklist-label h4 { margin: 0; font-size: 1em; }
+.record-field-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.85em;
+}
+.record-field-status.has-evidence { color: var(--accent); }
+.record-field-status > span { font-weight: 750; }
+.record-checklist-content { min-width: 0; }
+.record-preview-date { display: block; margin-bottom: 3px; color: var(--muted); font-size: 0.85em; }
+.record-checklist-content p { margin: 0; }
+.record-checklist-content .draft-sentence + .draft-sentence {
+  border-top: 1px dashed var(--border);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.draft-edited { display: block; color: var(--muted); margin-block: 4px; }
+.record-more { margin-top: 4px; }
+.record-more[open] > .draft-sentence:first-of-type { padding-top: 6px; }
+.record-draft .draft-evidence { padding: 0; margin-top: 3px; background: none; }
+.record-draft .draft-evidence > summary,
+.record-more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 44px;
+  max-width: 100%;
+  padding-inline: 2px;
+  color: var(--accent);
+  font-size: 0.9em;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.record-draft .draft-evidence > summary:hover,
+.record-more > summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.record-draft summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
+.record-draft .draft-evidence > summary::-webkit-details-marker,
+.record-more > summary::-webkit-details-marker { display: none; }
+.draft-disclosure-arrow {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+details[open] > summary > .draft-disclosure-arrow { transform: translateY(2px) rotate(225deg); }
+.staff-page .draft-evidence > ul {
+  list-style: none;
+  padding: 10px 14px;
+  margin: 0 0 8px;
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+  background: var(--soft);
+}
+.draft-evidence .draft-quote-source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  color: var(--muted);
+  font-size: 0.86em;
+}
+.draft-evidence .draft-quote-source strong { color: var(--primary); }
+.record-draft .draft-evidence li + li { padding-top: 8px; border-top: 1px solid var(--border); }
+
+@media (max-width: 700px) {
+  .record-checklist-row { grid-template-columns: minmax(0, 1fr); padding: 12px; gap: 6px; }
+  .record-checklist-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 12px; }
+}
+.staff-page .monitoring-panel .draft-period {
+  padding: 16px; border: 1px solid var(--border); border-radius: 12px; background: #f4f5fa;
+}
+.monitoring-panel .draft-period label { color: var(--muted); margin: 0 0 6px; font-size: 14px; }
+.staff-page .monitoring-panel .draft-period input {
+  min-height: 46px; min-width: 0; padding: 6px 10px;
+  border: 1px solid #a3aec2; border-radius: 8px; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.staff-page .monitoring-panel .draft-period button:not(:disabled) {
+  min-height: 46px; color: #fff; border-color: var(--primary); background: var(--primary);
+}
+.staff-page .monitoring-panel .draft-period button:not(:disabled):hover { background: #193a8e; }
+.monitoring-panel .draft-history h3 { font-size: 16px; margin-top: 0; }
+.staff-page .monitoring-panel .draft-list button { font-size: 15px; }
+.staff-page .monitoring-panel .draft-list button[aria-pressed="true"] { background: #eef0fc; border-color: #889ad1; }
+.monitoring-panel .record-draft { border-top: 1px solid var(--border); margin-top: 24px; }
+.monitoring-panel .record-draft > .badge-list { gap: 7px 14px; }
+.monitoring-panel .record-draft > .badge-list > span:nth-child(2) { font-size: 19px; font-weight: 720; font-variant-numeric: tabular-nums; }
+.monitoring-panel .record-checklist-title { margin-top: 22px; font-size: 20px; letter-spacing: -.035em; }
+.staff-page .monitoring-panel .record-checklist { border-radius: 13px; }
+.monitoring-panel .record-checklist-row { padding: 0; gap: 0; }
+.monitoring-panel .record-checklist-label { padding: 16px; background: #f3f3fa; }
+.monitoring-panel .record-checklist-row:first-child .record-checklist-label { border-top-left-radius: 12px; }
+.monitoring-panel .record-checklist-row:last-child .record-checklist-label { border-bottom-left-radius: 12px; }
+.monitoring-panel .record-checklist-content { padding: 16px 18px; }
+.monitoring-panel .record-checklist-label h4 { margin-bottom: 5px; color: var(--primary); }
+@media (max-width: 650px) {
+  .monitoring-panel .record-checklist-row { grid-template-columns: minmax(0,1fr); }
+  .monitoring-panel .record-checklist-label, .monitoring-panel .record-checklist-content { padding: 12px 13px; }
+  .monitoring-panel .record-checklist-row:first-child .record-checklist-label { border-radius: 12px 12px 0 0; }
+  .monitoring-panel .record-checklist-row:last-child .record-checklist-label { border-bottom-left-radius: 0; }
+}

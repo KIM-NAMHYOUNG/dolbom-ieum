@@ -1,0 +1,52 @@
+.call-history > h2 { margin-bottom: 10px; }
+.call-history summary { cursor: pointer; font-weight: 750; color: var(--primary); padding-block: 8px; }
+.call-history > details > summary { min-height: 48px; }
+.call-history button { width: auto; min-height: 48px; padding: 10px 15px; font-size: 17px; border-width: 2px; border-radius: 10px; }
+.call-history button.secondary { min-height: 48px; padding: 10px 15px; font-size: 17px; }
+.call-history button:disabled { cursor: not-allowed; }
+.phone-connection { margin-top: 16px; padding: 16px; background: var(--soft); border-radius: 12px; }
+.phone-connection p:last-child { margin-bottom: 0; }
+.phone-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0; }
+.phone-notice { padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--soft); }
+.phone-history-list > ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 10px; }
+.phone-history-list > select { width: min(100%, 340px); min-height: 48px; font: inherit; padding: 8px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); }
+.phone-history-list li > button { display: grid; gap: 6px; width: 100%; text-align: left; font-weight: 500; }
+.phone-history-list li > button[aria-pressed="true"] { border-color: var(--accent); background: var(--selected); }
+.phone-row-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; font-weight: 750; }
+.phone-call-id { font-size: 14px; color: var(--muted); overflow-wrap: anywhere; }
+.phone-detail { margin-top: 24px; padding-top: 20px; border-top: 2px solid var(--border); }
+.phone-detail-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.phone-detail-heading h3 { margin: 0; }
+.phone-detail dl { grid-template-columns: max-content minmax(0, 1fr); gap: 8px 20px; padding-block: 8px; }
+.phone-detail dd { overflow-wrap: anywhere; }
+.phone-recording { padding: 10px 14px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); }
+.phone-transcript-panel { margin: 16px 0; border-block: 1px solid var(--border); }
+.phone-transcript-panel > summary { min-height: 48px; }
+.phone-transcript-panel > summary span { margin-inline-start: 6px; font-size: .9em; color: var(--muted); font-weight: 500; }
+.phone-transcript { display: grid; gap: 12px; list-style: none; padding: 14px; margin: 0 0 20px; background: var(--page); border: 1px solid var(--border); border-radius: 12px; max-height: 340px; overflow-y: auto; overscroll-behavior: contain; }
+.phone-transcript li { max-width: 94%; width: fit-content; padding: 12px 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.phone-transcript strong { display: block; font-size: 14px; color: var(--accent); }
+.phone-transcript p { margin: 3px 0 0; white-space: pre-wrap; }
+.phone-transcript .phone-turn-elder { justify-self: end; background: var(--selected); }
+.phone-detail form { padding: 16px; border: 1px solid var(--border); border-radius: 12px; }
+.phone-detail textarea { width: 100%; min-height: 88px; max-width: 100%; padding: 12px; font: inherit; line-height: 1.5; border: 2px solid var(--accent); border-radius: 9px; resize: vertical; color: var(--ink); background: var(--surface); }
+.phone-detail textarea:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; }
+.phone-detail textarea:read-only { background: var(--soft); }
+.phone-detail form > button { width: 100%; }
+.phone-limit-error { color: var(--danger); }
+.phone-unsent { padding: 12px 16px; background: var(--soft); border-radius: 10px; }
+.phone-unsent p { white-space: pre-wrap; }
+.phone-evidence-link { display: inline-flex; align-items: center; min-height: 48px; font-weight: 750; }
+.phone-timeline { margin-top: 20px; }
+.phone-timeline ol { list-style: none; padding-left: 14px; margin-left: 6px; border-left: 2px solid var(--border); }
+.phone-timeline li { padding: 8px 0 10px 12px; }
+.phone-timeline time { font-size: 14px; color: var(--muted); }
+.phone-timeline p { margin: 3px 0; }
+@media (max-width: 600px) {
+  .phone-actions { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .call-history .phone-actions button { width: 100%; }
+  .phone-detail dl { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .phone-detail dd { margin-bottom: 8px; }
+  .phone-transcript { padding: 10px; }
+  .phone-detail form { padding: 12px; }
+}

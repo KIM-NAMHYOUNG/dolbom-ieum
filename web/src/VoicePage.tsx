@@ -124,7 +124,7 @@ export default function VoicePage() {
         </p>
         <button
           type="button"
-          className={state.kind === "recording" ? "recording" : ""}
+          className={"voice-mic" + (state.kind === "recording" ? " recording" : "")}
           disabled={view.disabled}
           onClick={() => void tap()}
         >
@@ -139,7 +139,7 @@ export default function VoicePage() {
       <section aria-label="최근 음성 확인 기록">
         <h2>최근 기록 {turns.length} / 10</h2>
         <p>인식·음성 생성은 서버 처리 시간입니다. 전체 시간에는 녹음과 재생도 포함됩니다.</p>
-        {turns.length === 0 ? <p>녹음과 재생을 마치면 시간이 표시돼요.</p> : (
+        {turns.length === 0 ? <p className="voice-empty">아직 기록이 없어요. 버튼을 눌러 한 마디 남겨 보세요.</p> : (
           <ol className="turns">
             {turns.map((turn) => (
               <li key={turn.id}>

@@ -26,19 +26,84 @@
   font-size: 1.05em;
 }
 
+.app-shell .webcall-page { font-size: 17px; background: transparent; }
 .app-shell .webcall-panels {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 20px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
 }
-.app-shell .webcall-panels > .webcall-setup,
-.app-shell .webcall-panels > .webcall-booking,
-.app-shell .webcall-panels > .webcall-log {
+.app-shell .webcall-panels > .webcall-setup {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  grid-column: 1 / -1;
+  width: 100%;
+  margin: 0;
+  padding: 24px;
+  overflow: hidden;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: white;
 }
+.app-shell .webcall-setup .receiver-face {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink);
+}
+.app-shell .webcall-page .receiver-face .webcall-section-title { color: var(--ink); font-size: 22px; }
+.app-shell .webcall-reception {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  margin: 0;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--stone);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+.app-shell .webcall-reception[data-enabled="true"] { background: #e7f5ee; color: #215742; }
+.app-shell .webcall-setup .receiver-controls { width: 100%; max-width: none; padding: 0; }
+.app-shell .webcall-setup .webcall-advanced {
+  grid-column: auto;
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 4px 0 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+}
 .app-shell .webcall-panels > .webcall-booking,
-.app-shell .webcall-panels > .webcall-log { padding: 22px 22px 8px; }
+.app-shell .webcall-panels > .webcall-log {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  margin: 0;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+}
+.app-shell .webcall-history-heading button.secondary {
+  width: auto;
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 650;
+}
 .app-shell .webcall-page .webcall-start > button,
 .app-shell .voice-test-page button,
 .app-shell .care-home .care-invite,
@@ -75,14 +140,50 @@
   background: white;
   color: var(--ink);
 }
+.app-shell .voice-test-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: start; background: transparent; }
+.app-shell .voice-test-page > header { grid-column: 1 / -1; }
 .app-shell .voice-test-page > section {
   margin: 0;
-  padding: 22px;
+  padding: 24px;
   border: 1px solid var(--line);
-  border-radius: 14px;
+  border-radius: 16px;
   background: white;
 }
-.app-shell .voice-test-page > section + section { border-left: 0; }
+.app-shell .voice-test-page > section + section { margin: 0; padding: 24px; border: 1px solid var(--line); }
+.app-shell .voice-test-page button.voice-mic {
+  display: grid;
+  place-items: center;
+  width: 176px;
+  height: 176px;
+  margin: 8px auto 18px;
+  padding: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: #1c1c1a;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: normal;
+}
+.app-shell .voice-test-page button.voice-mic:hover:enabled { background: #000; }
+.app-shell .voice-test-page button.voice-mic.recording {
+  background: #9b241e;
+  box-shadow: 0 0 0 12px #fceceb;
+}
+.app-shell .voice-test-page button.voice-mic:disabled { background: #8a8a86; box-shadow: none; }
+.app-shell .voice-test-page .turns { margin: 8px 0 0; padding: 0; list-style: none; }
+.app-shell .voice-test-page .turns li { padding: 14px 0; border-top: 1px solid var(--line); }
+.app-shell .voice-test-page .turns dl { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.app-shell .voice-test-page .turns dt { font-weight: 650; }
+.app-shell .voice-empty { margin: 12px 0 0; color: var(--muted); }
+.app-shell .checkin-page .checkin-setup {
+  max-width: 720px;
+  padding: 24px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+}
 .app-shell .voice-test-page .transcript,
 .app-shell .checkin-page .checkin-methods {
   border-radius: 12px;

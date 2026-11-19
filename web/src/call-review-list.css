@@ -14,13 +14,13 @@
   --red: #a8261b;
   --red-bg: #fceceb;
   display: grid;
-  grid-template-columns: clamp(300px, 22vw, 460px) minmax(0, 1fr);
+  grid-template-columns: clamp(340px, 24vw, 560px) minmax(0, 1fr);
   min-height: 0;
   height: 100%;
   overflow: hidden;
   background: white;
   color: var(--ink);
-  font: 400 clamp(15px, 0.22vw + 13px, 18px)/1.5 "Pretendard Variable", Pretendard, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font: 400 17px/1.5 "Pretendard Variable", Pretendard, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   letter-spacing: -.01em;
 }
 .inbox :is(h1, h2, h3, p, ul, dl, dd, header, section) { margin: 0; padding: 0; }
@@ -105,7 +105,7 @@
 }
 .inbox button.inbox-item.is-on { background: var(--stone); }
 .inbox-item.is-off .inbox-name, .inbox-item.is-off .inbox-status { color: var(--faint); }
-.inbox-name { grid-column: 1; grid-row: 1; min-width: 0; font-size: 15px; font-weight: 600; word-break: keep-all; }
+.inbox-name { grid-column: 1; grid-row: 1; min-width: 0; font-size: 19px; font-weight: 650; word-break: keep-all; }
 .inbox-when { grid-column: 2; grid-row: 1; color: var(--muted); font-size: 12px; line-height: 1.7; text-align: right; white-space: nowrap; }
 .inbox-status { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 13px; word-break: keep-all; }
 .inbox-chip-label {
@@ -128,10 +128,11 @@
 }
 .inbox-preview-bar .inbox-go { margin-left: auto; }
 .inbox-preview-body {
-  container: pane / inline-size; flex: 1; overflow: auto; box-sizing: border-box;
-  width: 100%; max-width: none; padding: 4px clamp(24px, 2.4vw, 56px) 48px;
+  container: pane / inline-size; flex: 1 1 auto; align-self: center; overflow: auto; box-sizing: border-box;
+  width: min(1160px, 100%); max-width: 1160px; margin-inline: auto;
+  padding: 4px clamp(24px, 2.4vw, 48px) 48px; font-size: 17px;
 }
-.inbox-preview h2 { font-size: clamp(28px, 1.8vw, 42px); font-weight: 700; letter-spacing: -.035em; line-height: 1.3; }
+.inbox-preview h2 { font-size: 38px; font-weight: 700; letter-spacing: -.035em; line-height: 1.25; }
 .inbox-meta { margin-top: 6px; color: var(--muted); font-size: 14px; }
 .inbox-alert { margin-top: 8px; color: var(--red); }
 .inbox-alert button { margin-left: 8px; color: var(--ink); font-weight: 600; text-decoration: underline; }

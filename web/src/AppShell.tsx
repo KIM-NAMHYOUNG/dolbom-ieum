@@ -47,15 +47,15 @@ export default function AppShell({ route, inbox, children }: {
 
   return <div className="app-shell">
     <aside className="side" aria-label="주요 메뉴">
-      <a className="brand" href="#/"><span><Icon name="link" size={18} /></span>돌봄이음</a>
+      <a className="brand" href="#/"><span><Icon name="link" size={20} /></span>돌봄이음</a>
       <nav className="side-nav">
         {main.map(item => <a key={item.id} href={item.href} aria-current={section === item.id ? "page" : undefined}>
-          <Icon name={item.icon} size={18} /><span>{item.label}</span>
+          <Icon name={item.icon} size={20} /><span>{item.label}</span>
           {item.count != null && item.count > 0 && <em>{item.count}</em>}
         </a>)}
         <p>업무</p>
         {extra.map(item => <a key={item.id} href={item.href} aria-current={section === item.id || (item.id === "records" && route.kind === "review" && route.from === "records") ? "page" : undefined}>
-          <Icon name={item.icon} size={18} /><span>{item.label}</span>
+          <Icon name={item.icon} size={20} /><span>{item.label}</span>
         </a>)}
       </nav>
       <div className="side-foot">

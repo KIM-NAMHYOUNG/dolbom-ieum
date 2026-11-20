@@ -442,23 +442,23 @@ export default function WebCallPage({ initialClientId, view }: { initialClientId
     <section className="webcall-setup" aria-label="웹 음성 안부 설정">
       <div className="receiver-face">
         <span className="call-avatar" aria-hidden="true">{(() => { const parts = alias.trim().split(/\s+/); const last = parts[parts.length - 1]; return parts.length > 1 && last && last.length <= 2 ? last : (alias.trim().slice(0, 1) || "어"); })()}</span>
-        <h2 className="webcall-section-title">{alias}</h2>
-        <div className="receiver-handset" aria-hidden="true"><Phone size={52} strokeWidth={1.5} /></div>
+        {loadingClients ? <p role="status">대상자를 불러오고 있어요…</p> : plans.length === 0 ? <p>등록된 대상자가 없어요.</p> : <>
+          <label className="call-person-label" htmlFor="webcall-client">안부를 나눌 분</label>
+          <select id="webcall-client" className="call-person" value={clientId} disabled={busy !== null || (enabled && pending !== null)}
+            onChange={(event) => {
+              setHistoryReady(false); setLoading(true); setCalls([]); setEnabled(false); setClientId(event.target.value);
+            }}>
+            <option value="" disabled>대상자를 선택해 주세요</option>
+            {plans.map((plan) => <option key={plan.client.id} value={plan.client.id}>{plan.client.alias}</option>)}
+          </select>
+        </>}
         {clientId && <span className="webcall-reception" data-enabled={enabled} role="status">
           {enabled ? <Bell aria-hidden="true" size={18} /> : <BellOff aria-hidden="true" size={18} />}
           {enabled ? "수신 대기 중" : "수신 대기 꺼짐"}
         </span>}
       </div>
       <div className="receiver-controls">
-      {loadingClients ? <p role="status">대상자를 불러오고 있어요…</p> : plans.length === 0 ? <p>등록된 대상자가 없어요.</p> : <>
-        <label htmlFor="webcall-client">안부를 나눌 분</label>
-        <select id="webcall-client" value={clientId} disabled={busy !== null || (enabled && pending !== null)}
-          onChange={(event) => {
-            setHistoryReady(false); setLoading(true); setCalls([]); setEnabled(false); setClientId(event.target.value);
-          }}>
-          <option value="" disabled>대상자를 선택해 주세요</option>
-          {plans.map((plan) => <option key={plan.client.id} value={plan.client.id}>{plan.client.alias}</option>)}
-        </select>
+      {!loadingClients && plans.length > 0 && <>
         {pending && enabled && <p className="helper">다른 분을 선택하려면 ‘음성·예약 설정’에서 수신 대기를 꺼 주세요.</p>}
         <div className="webcall-start">
           {primaryCallControl()}

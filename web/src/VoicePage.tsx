@@ -116,45 +116,54 @@ export default function VoicePage() {
     <main className="voice-test-page">
       <header>
         <h1>음성 시험</h1>
-        <p>말씀을 글로 보여 드리고, 소리로 다시 읽어 드려요.</p>
+        <p>버튼을 누르고 편하게 말씀해 주세요.</p>
       </header>
-      <section aria-label="음성 확인">
-        <p role={state.kind === "error" ? "alert" : "status"} aria-live="polite" className="status">
+      <div className="voice-column">
+        <div className="voice-mic-ring">
+          <button
+            type="button"
+            className={"voice-mic" + (state.kind === "recording" ? " is-live" : "")}
+            disabled={view.disabled}
+            onClick={() => void tap()}
+          >
+            {view.label}
+          </button>
+        </div>
+        <p role={state.kind === "error" ? "alert" : "status"} aria-live="polite" className="voice-hint">
           {view.message}
         </p>
-        <button
-          type="button"
-          className={"voice-mic" + (state.kind === "recording" ? " is-live" : "")}
-          disabled={view.disabled}
-          onClick={() => void tap()}
-        >
-          {view.label}
-        </button>
-        <audio ref={audioRef} controls hidden={state.kind !== "speaking"} aria-label="말씀 다시 듣기" />
-        <div className="transcript" aria-live="polite">
-          <h2>말씀하신 내용</h2>
-          <p>{transcript || "말씀하시면 여기에 글로 나타나요."}</p>
+        <div className="voice-chat" aria-live="polite">
+          {transcript
+            ? <p className="voice-bubble mine">{transcript}</p>
+            : <p className="voice-bubble theirs">말씀하시면 여기에 글로 나타나요.</p>}
+          {state.kind === "speaking" && <p className="voice-bubble theirs">{state.message}</p>}
         </div>
-      </section>
-      <section aria-label="최근 음성 확인 기록">
-        <h2>최근 기록 {turns.length} / 10</h2>
-        <p>인식·음성 생성은 서버 처리 시간입니다. 전체 시간에는 녹음과 재생도 포함됩니다.</p>
-        {turns.length === 0 ? <p className="voice-empty">아직 기록이 없어요. 버튼을 눌러 한 마디 남겨 보세요.</p> : (
-          <ol className="turns">
-            {turns.map((turn) => (
-              <li key={turn.id}>
-                <p>{turn.text}</p>
-                <dl>
-                  <div><dt>녹음</dt><dd>{turn.recordingSeconds.toFixed(1)} 초</dd></div>
-                  <div><dt>인식 STT</dt><dd>{turn.sttMs} ms</dd></div>
-                  <div><dt>음성 TTS</dt><dd>{turn.ttsMs} ms</dd></div>
-                  <div><dt>전체</dt><dd>{turn.totalMs} ms</dd></div>
-                </dl>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+        <audio ref={audioRef} controls hidden={state.kind !== "speaking"} aria-label="말씀 다시 듣기" />
+        <section className="voice-log" aria-label="최근 음성 확인 기록">
+          <div className="voice-log-head">
+            <h2>최근 기록</h2>
+            <span>{turns.length} / 10</span>
+          </div>
+          {turns.length === 0 ? <p className="voice-empty">아직 기록이 없어요. 버튼을 눌러 한 마디 남겨 보세요.</p> : (
+            <ol className="turns">
+              {turns.map((turn) => (
+                <li key={turn.id}>
+                  <p>{turn.text}</p>
+                  <dl>
+                    <div><dt>녹음</dt><dd>{turn.recordingSeconds.toFixed(1)} 초</dd></div>
+                    <div><dt>인식</dt><dd>{turn.sttMs} ms</dd></div>
+                    <div><dt>음성</dt><dd>{turn.ttsMs} ms</dd></div>
+                    <div><dt>전체</dt><dd>{turn.totalMs} ms</dd></div>
+                  </dl>
+                </li>
+              ))}
+            </ol>
+          )}
+          <p className="voice-footnote">
+            <abbr title="인식·음성 생성은 서버 처리 시간입니다. 전체 시간에는 녹음과 재생도 포함됩니다.">시간 안내</abbr>
+          </p>
+        </section>
+      </div>
     </main>
   );
 }

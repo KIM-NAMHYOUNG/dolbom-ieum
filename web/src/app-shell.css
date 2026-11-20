@@ -81,6 +81,7 @@
 .app-rail a:focus-visible, .app-tabs a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
 .app-main { min-width: 0; min-height: 0; overflow: auto; background: var(--page); }
+.app-main:not(.is-inbox) { display: flex; flex-direction: column; }
 .app-main.is-inbox { background: var(--page); }
 .app-main.is-inbox { display: flex; flex-direction: column; overflow: hidden; }
 .app-main.is-inbox > .inbox { flex: 1; min-height: 0; }
@@ -88,6 +89,12 @@
   width: min(1280px, calc(100% - clamp(32px, 4vw, 96px)));
   margin-inline: auto;
   padding: clamp(20px, 2vw, 36px) 0 72px;
+}
+.app-page:has(.care-home) {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  box-sizing: border-box;
 }
 .app-page:has(.checkin-page.has-session),
 .app-page:has(.webcall-conversation) {
@@ -123,8 +130,8 @@
     justify-content: center;
     gap: 2px;
     min-width: 64px;
-    color: var(--faint);
-    font-size: 11px;
+    color: #5c534c;
+    font-size: 12px;
     font-weight: 650;
     text-decoration: none;
   }

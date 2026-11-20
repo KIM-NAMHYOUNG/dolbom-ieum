@@ -19,14 +19,17 @@ type Turn = {
   totalMs: number;
 };
 
+const examples = ["오늘 식사는 잘 챙겨 드셨나요?", "요즘 밤에 잠은 잘 주무세요?", "지난주에 밖에 나가 보셨어요?"];
+const idleBars = [0.28, 0.42, 0.22, 0.55, 0.34, 0.7, 0.4, 0.58, 0.26, 0.48, 0.72, 0.36, 0.6, 0.3, 0.5, 0.24, 0.44, 0.66, 0.32, 0.4, 0.22, 0.36];
+
 function presentation(state: LoopState): { label: string; message: string; disabled: boolean } {
   switch (state.kind) {
     case "idle":
-      return { label: "눌러서 말씀하기", message: "버튼을 누르고 편하게 말씀해 주세요.", disabled: false };
+      return { label: "눌러서 말씀하기", message: "듣고 나면 방금 말씀을 다시 읽어 드려요.", disabled: false };
     case "recording":
       return state.capture === "requesting"
         ? { label: "마이크 준비 중", message: "마이크 사용을 허용해 주세요.", disabled: true }
-        : { label: "다 말했어요 · 눌러서 끝내기", message: "듣고 있어요. 말씀을 마치면 버튼을 눌러 주세요.", disabled: false };
+        : { label: "눌러서 끝내기", message: "말씀을 마치면 버튼을 눌러 주세요.", disabled: false };
     case "transcribing":
       return { label: "말씀을 글로 옮기는 중", message: "잠시만 기다려 주세요.", disabled: true };
     case "speaking":
@@ -40,13 +43,32 @@ function presentation(state: LoopState): { label: string; message: string; disab
   }
 }
 
+function chip(state: LoopState) {
+  switch (state.kind) {
+    case "recording": return state.capture === "requesting" ? "마이크 준비 중" : "듣는 중";
+    case "transcribing": return "글로 옮기는 중";
+    case "speaking": return "응답 중";
+    case "error": return "다시 시도";
+    default: return "마이크 준비됨";
+  }
+}
+
+function clock(seconds: number) {
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
 export default function VoicePage() {
   const [state, setState] = useState<LoopState>({ kind: "idle" });
   const [transcript, setTranscript] = useState("");
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [bars, setBars] = useState<number[]>(idleBars);
+  const [elapsed, setElapsed] = useState(0);
+  const [help, setHelp] = useState(false);
+  const [example, setExample] = useState<string | null>(null);
   const captureRef = useRef<Recording | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const operationRef = useRef<AbortController | null>(null);
+  const levels = useRef<number[]>(idleBars);
 
   useEffect(() => () => {
     operationRef.current?.abort();
@@ -54,14 +76,28 @@ export default function VoicePage() {
     audioRef.current?.pause();
   }, []);
 
+  useEffect(() => {
+    if (state.kind !== "recording" || state.capture === "requesting") return;
+    const started = state.capture.startedAt;
+    const timer = window.setInterval(() => setElapsed(Math.max(0, Math.floor((performance.now() - started) / 1000))), 250);
+    return () => window.clearInterval(timer);
+  }, [state]);
+
   async function tap() {
     if (state.kind === "idle" || state.kind === "error") {
       const operation = new AbortController();
       operationRef.current = operation;
       setState({ kind: "recording", capture: "requesting" });
       setTranscript("");
+      setElapsed(0);
       try {
-        const capture = await startRecording();
+        const capture = await startRecording({
+          signal: operation.signal,
+          onLevel: (level) => {
+            levels.current = [...levels.current.slice(1), Math.max(0.12, level)];
+            setBars(levels.current);
+          },
+        });
         if (operation.signal.aborted) { capture.cancel(); return; }
         captureRef.current = capture;
         setState({ kind: "recording", capture });
@@ -76,6 +112,7 @@ export default function VoicePage() {
     const audio = audioRef.current;
     if (!operation || !audio) return;
     setState({ kind: "transcribing" });
+    setBars(idleBars);
     try {
       const recording = await capture.stop();
       captureRef.current = null;
@@ -113,59 +150,59 @@ export default function VoicePage() {
   }
 
   const view = presentation(state);
-  return (
-    <main className="voice-test-page">
-      <header>
-        <h1>음성 시험</h1>
-        <p>버튼을 누르고 편하게 말씀해 주세요.</p>
-      </header>
-      <div className="voice-column">
-        <div className="voice-mic-ring">
-          <button
-            type="button"
-            className={"voice-mic" + (state.kind === "recording" ? " is-live" : "")}
-            disabled={view.disabled}
-            onClick={() => void tap()}
-          >
-            <Icon name="mic" size={32} />
-            <span className="sr-only">{view.label}</span>
-          </button>
+  const recording = state.kind === "recording" && state.capture !== "requesting";
+  const live = state.kind === "error"
+    ? state.message
+    : transcript
+      ? transcript
+      : example && state.kind === "idle"
+        ? example
+        : state.kind === "recording"
+          ? "듣고 있어요."
+          : "마이크를 누르고 편하게 말씀해 주세요.";
+
+  return <main className="voice-studio">
+    <header className="home-head">
+      <div><p>음성 · 마이크 확인</p><h1>음성 시험</h1></div>
+      <span className={"badge is-" + (state.kind === "error" ? "miss" : state.kind === "speaking" ? "ok" : state.kind === "idle" ? "draft" : "wait")}>● {chip(state)}</span>
+    </header>
+    <div className="voice-grid">
+      <section className="panel voice-stage" aria-label="음성 테스트">
+        <header>
+          <span className="voice-mode">음성 테스트</span>
+          <button type="button" className="btn ghost" aria-pressed={help} onClick={() => setHelp(value => !value)}>시간 안내</button>
+        </header>
+        {help && <p className="voice-help">인식·음성 생성은 서버 처리 시간입니다. 전체 시간에는 녹음과 재생도 포함됩니다.</p>}
+        <div className={"wave" + (recording ? " is-live" : "")} aria-hidden="true">
+          {bars.map((size, index) => <i key={index} style={{ height: `${Math.round(10 + size * 54)}px` }} />)}
         </div>
-        <p role={state.kind === "error" ? "alert" : "status"} aria-live="polite" className="voice-hint">
-          {view.message}
-        </p>
-        <div className="voice-chat" aria-live="polite">
-          {transcript
-            ? <p className="voice-bubble mine">{transcript}</p>
-            : <p className="voice-bubble theirs">말씀하시면 여기에 글로 나타나요.</p>}
-          {state.kind === "speaking" && <p className="voice-bubble theirs">{state.message}</p>}
+        <p className="voice-live" role={state.kind === "error" ? "alert" : "status"} aria-live="polite">{live}</p>
+        <div className="voice-dock">
+          <button type="button" className={"voice-mic" + (recording ? " is-live" : "")} disabled={view.disabled} aria-label={view.label} onClick={() => void tap()}>
+            <Icon name={recording ? "phone-off" : "mic"} size={28} />
+          </button>
+          {recording && <time>{clock(elapsed)}</time>}
+          <p>{view.message}</p>
         </div>
         <audio ref={audioRef} controls hidden={state.kind !== "speaking"} aria-label="말씀 다시 듣기" />
-        <section className="voice-log" aria-label="최근 음성 확인 기록">
-          <div className="voice-log-head">
-            <h2>최근 기록</h2>
-            <span>{turns.length} / 10</span>
-          </div>
-          {turns.length === 0 ? <p className="voice-empty">아직 기록이 없어요. 버튼을 눌러 한 마디 남겨 보세요.</p> : (
-            <ol className="turns">
-              {turns.map((turn) => (
-                <li key={turn.id}>
-                  <p>{turn.text}</p>
-                  <dl>
-                    <div><dt>녹음</dt><dd>{turn.recordingSeconds.toFixed(1)} 초</dd></div>
-                    <div><dt>인식</dt><dd>{turn.sttMs} ms</dd></div>
-                    <div><dt>음성</dt><dd>{turn.ttsMs} ms</dd></div>
-                    <div><dt>전체</dt><dd>{turn.totalMs} ms</dd></div>
-                  </dl>
-                </li>
-              ))}
-            </ol>
-          )}
-          <p className="voice-footnote">
-            <abbr title="인식·음성 생성은 서버 처리 시간입니다. 전체 시간에는 녹음과 재생도 포함됩니다.">시간 안내</abbr>
-          </p>
-        </section>
-      </div>
-    </main>
-  );
+      </section>
+      <section className="panel voice-log" aria-label="최근 음성 확인 기록">
+        <header>
+          <h2>최근 기록</h2>
+          <span className="count">{turns.length} / 10</span>
+        </header>
+        {turns.length === 0 ? <div className="voice-empty">
+          <i aria-hidden="true"><Icon name="mic" size={22} /></i>
+          <strong>아직 시험 기록이 없어요</strong>
+          <p>아래 문장을 따라 말해 보세요.</p>
+          <div>{examples.map(text => <button type="button" key={text} aria-pressed={example === text} onClick={() => setExample(text)}>{text}</button>)}</div>
+        </div> : <ol>
+          {turns.map(turn => <li key={turn.id}>
+            <p>{turn.text}</p>
+            <small>{turn.recordingSeconds.toFixed(1)}초 녹음 · 인식 {turn.sttMs}ms · 음성 {turn.ttsMs}ms · 전체 {turn.totalMs}ms</small>
+          </li>)}
+        </ol>}
+      </section>
+    </div>
+  </main>;
 }

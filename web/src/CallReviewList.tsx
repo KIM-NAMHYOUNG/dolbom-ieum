@@ -30,6 +30,13 @@ function useMatchMedia(query: string) {
   return matches;
 }
 
+function initial(alias: string) {
+  const parts = alias.trim().split(/\s+/);
+  const last = parts[parts.length - 1];
+  if (parts.length > 1 && last && last.length <= 2) return last;
+  return alias.trim().slice(0, 1) || "어";
+}
+
 function StatusLine({ row }: { row: CallHistoryRow }) {
   const status = rowStatus(row);
   return <span className="inbox-status">
@@ -91,6 +98,8 @@ function Preview({
       {go}
     </div>}
     <div className="inbox-preview-body">
+      <div className="inbox-stage">
+      <div className="inbox-read">
       <h2>{row.alias}</h2>
       {layout === "mobile" && <p className="inbox-meta inbox-num">{when}</p>}
       {review && <p className="inbox-meta">{checklistCaption(review.rows.length, missing)}</p>}
@@ -120,6 +129,16 @@ function Preview({
         {layout === "desktop" && active && <Evidence item={active} review={review} alias={row.alias} />}
       </>}
       {review && review.rows.length === 0 && <p className="inbox-meta">{checklistCaption(0, 0)}</p>}
+      </div>
+      {layout === "desktop" && <aside className="inbox-side" aria-label="통화 요약">
+        <span className="inbox-avatar" aria-hidden="true">{initial(row.alias)}</span>
+        <p>통화 결과</p><strong>{callResultLabel(row.state)}</strong>
+        <p>면담 기록</p><strong><ReviewValue status={row.review_status} /></strong>
+        <p>통화 후</p><strong className="inbox-num">{elapsedLabel(row.occurred_at, new Date())}</strong>
+        {review && <><p>근거</p><strong>{review.rows.length - missing} / {review.rows.length}</strong></>}
+        <div className="inbox-side-action">{go}</div>
+      </aside>}
+      </div>
     </div>
     {layout === "mobile" && <div className="inbox-foot">{go ?? <p>면담 기록이 없어요.</p>}</div>}
   </section>;
@@ -240,6 +259,7 @@ export default function CallReviewList({ recordsOnly, clientId = null, pendingOn
     const status = rowStatus(row);
     return <button type="button" className={"inbox-item" + (on ? " is-on" : "") + (status.dim ? " is-off" : "")}
       key={key} aria-pressed={on} onClick={() => choose(row)}>
+      <span className="inbox-avatar" aria-hidden="true">{initial(row.alias)}</span>
       <span className="inbox-name">{row.alias}</span>
       <time className="inbox-when inbox-num" dateTime={row.occurred_at ?? undefined}>{listWhen(row.occurred_at, now)}</time>
       <StatusLine row={row} />

@@ -8,14 +8,18 @@
   font-family: var(--app-font);
 }
 .app-shell {
-  --ink: #1c1c1a;
-  --muted: #73736c;
-  --faint: #a3a39b;
-  --line: #e8e6e1;
-  --line2: #dcd9d2;
-  --stone: #f6f5f2;
+  --ink: #2c241f;
+  --muted: #6f655d;
+  --faint: #a39890;
+  --line: #eadfd4;
+  --line2: #ddcfc2;
+  --stone: #f6f1ea;
+  --brand: #b8432c;
+  --brand-ink: #8c301d;
+  --brand-soft: #fde7df;
+  --page: #f4efe8;
   --app-content-width: 100%;
-  --app-title-size: clamp(32px, 1.7vw, 46px);
+  --app-title-size: 30px;
   --app-header-height: 0px;
   display: grid;
   grid-template-columns: 92px minmax(0, 1fr);
@@ -23,9 +27,9 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-  background: white;
+  background: var(--page);
   color: var(--ink);
-  font: 400 clamp(16px, 0.28vw + 13px, 20px)/1.5 var(--app-font);
+  font: 400 16px/1.55 var(--app-font);
   letter-spacing: -.01em;
 }
 .app-rail {
@@ -49,7 +53,7 @@
   height: 36px;
   margin-bottom: 10px;
   border-radius: 10px;
-  background: var(--ink);
+  background: var(--brand);
   color: white;
 }
 .app-mark svg { transform: rotate(-45deg); }
@@ -72,12 +76,12 @@
   text-decoration: none;
   white-space: nowrap;
 }
-.app-rail > a:not(.app-mark):hover { background: #fff; color: var(--ink); }
-.app-rail > a[aria-current="page"] { background: white; color: var(--ink); font-weight: 750; box-shadow: 0 1px 2px rgba(28, 28, 26, .06), inset 3px 0 #1c1c1a; }
-.app-rail a:focus-visible, .app-tabs a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.app-rail > a:not(.app-mark):hover { background: #fff; color: var(--brand-ink); }
+.app-rail > a[aria-current="page"] { background: var(--brand-soft); color: var(--brand-ink); font-weight: 750; box-shadow: none; }
+.app-rail a:focus-visible, .app-tabs a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
 
-.app-main { min-width: 0; min-height: 0; overflow: auto; background: var(--stone); }
-.app-main.is-inbox { background: white; }
+.app-main { min-width: 0; min-height: 0; overflow: auto; background: var(--page); }
+.app-main.is-inbox { background: var(--page); }
 .app-main.is-inbox { display: flex; flex-direction: column; overflow: hidden; }
 .app-main.is-inbox > .inbox { flex: 1; min-height: 0; }
 .app-page {
@@ -124,7 +128,7 @@
     font-weight: 650;
     text-decoration: none;
   }
-  .app-tabs a[aria-current="page"] { color: var(--ink); }
+  .app-tabs a[aria-current="page"] { color: var(--brand); }
   body.shell-detail .app-tabs { display: none; }
   body.shell-detail .app-shell { grid-template-rows: minmax(0, 1fr); }
 }

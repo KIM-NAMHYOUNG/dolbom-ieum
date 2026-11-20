@@ -395,8 +395,8 @@ export default function WebCallPage({ initialClientId, view }: { initialClientId
     if (creationPending && busy !== "create") return <button type="button" disabled={working}
       onClick={() => void schedule(creations.current.get(clientId)?.kind ?? "test")}>같은 통화 요청 다시 확인</button>;
     return <>
-      <button type="button" disabled={working} aria-busy={busy === "create"}
-        onClick={() => void schedule("test", true)}><Phone aria-hidden="true" size={21} />{busy === "create" ? "통화를 준비하고 있어요…" : "전화처럼 자동 대화 시작"}</button>
+      <button type="button" className="call-answer" disabled={working} aria-busy={busy === "create"}
+        onClick={() => void schedule("test", true)}><Phone aria-hidden="true" size={28} />{busy === "create" ? "준비 중" : "받기"}</button>
       <p className="helper">5초 뒤에 벨이 울려요. ‘받기’를 누르면 마이크가 켜지고 말씀하신 답변을 자동으로 보내요.</p>
     </>;
   }
@@ -441,7 +441,8 @@ export default function WebCallPage({ initialClientId, view }: { initialClientId
     <div className="webcall-panels">
     <section className="webcall-setup" aria-label="웹 음성 안부 설정">
       <div className="receiver-face">
-        <h2 className="webcall-section-title">안부 전화 받기</h2>
+        <span className="call-avatar" aria-hidden="true">{(() => { const parts = alias.trim().split(/\s+/); const last = parts[parts.length - 1]; return parts.length > 1 && last && last.length <= 2 ? last : (alias.trim().slice(0, 1) || "어"); })()}</span>
+        <h2 className="webcall-section-title">{alias}</h2>
         <div className="receiver-handset" aria-hidden="true"><Phone size={52} strokeWidth={1.5} /></div>
         {clientId && <span className="webcall-reception" data-enabled={enabled} role="status">
           {enabled ? <Bell aria-hidden="true" size={18} /> : <BellOff aria-hidden="true" size={18} />}

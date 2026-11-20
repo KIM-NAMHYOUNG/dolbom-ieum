@@ -1,26 +1,30 @@
 .inbox {
-  --ink: #1c1c1a;
-  --ink2: #3d3d39;
-  --muted: #73736c;
-  --faint: #a3a39b;
-  --line: #e8e6e1;
-  --line2: #dcd9d2;
-  --stone: #f6f5f2;
-  --stone2: #efede8;
-  --amber: #9a4a07;
-  --amber-bg: #fdf1e3;
-  --slate: #3b5266;
-  --slate-bg: #edf1f5;
-  --red: #a8261b;
-  --red-bg: #fceceb;
+  --ink: #2c241f;
+  --ink2: #4a4038;
+  --muted: #6f655d;
+  --faint: #a39890;
+  --line: #eadfd4;
+  --line2: #ddcfc2;
+  --stone: #f6f1ea;
+  --stone2: #efe6dc;
+  --brand: #b8432c;
+  --brand-soft: #fde7df;
+  --amber: #8a4e12;
+  --amber-bg: #fdf1dc;
+  --slate: #3d5270;
+  --slate-bg: #e8eef5;
+  --red: #b42318;
+  --red-bg: #fdecec;
+  --ok: #1f7a4d;
+  --ok-bg: #e5f5ec;
   display: grid;
   grid-template-columns: clamp(340px, 24vw, 560px) minmax(0, 1fr);
   min-height: 0;
   height: 100%;
   overflow: hidden;
-  background: white;
+  background: transparent;
   color: var(--ink);
-  font: 400 17px/1.5 "Pretendard Variable", Pretendard, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font: 400 16px/1.55 "Pretendard Variable", Pretendard, system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   letter-spacing: -.01em;
 }
 .inbox :is(h1, h2, h3, p, ul, dl, dd, header, section) { margin: 0; padding: 0; }
@@ -60,7 +64,7 @@
 
 .inbox-list {
   display: flex; flex-direction: column; width: auto; max-width: none; min-width: 0; min-height: 0;
-  margin: 0; padding: 0; border-right: 1px solid var(--line);
+  margin: 0; padding: 0; border-right: 1px solid var(--line); background: white;
 }
 .inbox-list-head, .inbox-filters, .inbox-scroll h2, .inbox-note { padding-inline: 20px; }
 .inbox-list-head {
@@ -98,16 +102,20 @@
 .inbox-scroll { flex: 1; overflow: auto; }
 .inbox-scroll h2 { padding-top: 16px; padding-bottom: 6px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .inbox button.inbox-item {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto;
+  display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-rows: auto auto;
   gap: 4px 12px; align-items: start; box-sizing: border-box; width: 100%; min-height: 72px;
   margin: 0; padding: 12px 20px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0;
   background: transparent; box-shadow: none; text-align: left; font-size: 14px; line-height: 1.4;
 }
-.inbox button.inbox-item.is-on { background: var(--stone); }
+.inbox button.inbox-item.is-on { background: var(--brand-soft); }
 .inbox-item.is-off .inbox-name, .inbox-item.is-off .inbox-status { color: var(--faint); }
-.inbox-name { grid-column: 1; grid-row: 1; min-width: 0; font-size: 19px; font-weight: 650; word-break: keep-all; }
-.inbox-when { grid-column: 2; grid-row: 1; color: var(--muted); font-size: 12px; line-height: 1.7; text-align: right; white-space: nowrap; }
-.inbox-status { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 13px; word-break: keep-all; }
+.inbox-avatar {
+  grid-column: 1; grid-row: 1 / span 2; display: grid; place-items: center; width: 36px; height: 36px;
+  border-radius: 50%; background: var(--brand-soft); color: var(--brand); font-size: 14px; font-weight: 750;
+}
+.inbox-name { grid-column: 2; grid-row: 1; min-width: 0; font-size: 18px; font-weight: 650; word-break: keep-all; }
+.inbox-when { grid-column: 3; grid-row: 1; color: var(--muted); font-size: 13px; line-height: 1.7; text-align: right; white-space: nowrap; }
+.inbox-status { grid-column: 2 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; color: var(--muted); font-size: 15px; word-break: keep-all; }
 .inbox-chip-label {
   display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px;
   font-size: 12px; font-weight: 600; white-space: nowrap;
@@ -129,10 +137,22 @@
 .inbox-preview-bar .inbox-go { margin-left: auto; }
 .inbox-preview-body {
   container: pane / inline-size; flex: 1 1 auto; align-self: center; overflow: auto; box-sizing: border-box;
-  width: min(1160px, 100%); max-width: 1160px; margin-inline: auto;
-  padding: 4px clamp(24px, 2.4vw, 48px) 48px; font-size: 17px;
+  width: min(1120px, 100%); max-width: 1120px; margin-inline: auto;
+  padding: 8px 28px 48px; font-size: 16px;
 }
-.inbox-preview h2 { font-size: 38px; font-weight: 700; letter-spacing: -.035em; line-height: 1.25; }
+.inbox-preview h2 { font-size: 32px; font-weight: 750; letter-spacing: -.035em; line-height: 1.25; }
+.inbox-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; align-items: start; }
+.inbox-side {
+  display: none; padding: 20px 0 0; border-top: 1px solid var(--line);
+}
+.inbox-side .inbox-avatar { width: 56px; height: 56px; margin-bottom: 12px; font-size: 22px; }
+.inbox-side p { margin: 14px 0 4px; color: var(--muted); font-size: 13px; }
+.inbox-side strong { font-size: 16px; }
+@media (min-width: 1500px) {
+  .inbox-preview-body { width: min(1120px, 100%); }
+  .inbox-stage { grid-template-columns: minmax(0, 760px) 240px; }
+  .inbox-side { display: block; padding: 8px 0 0 8px; border-top: 0; }
+}
 .inbox-meta { margin-top: 6px; color: var(--muted); font-size: 14px; }
 .inbox-alert { margin-top: 8px; color: var(--red); }
 .inbox-alert button { margin-left: 8px; color: var(--ink); font-weight: 600; text-decoration: underline; }
@@ -152,7 +172,8 @@
   list-style: none; border-bottom: 1px solid var(--line);
 }
 .inbox-check li::marker { content: none; }
-.inbox-check li:has(.is-on) { background: var(--stone); }
+.inbox-check li:has(.is-on) { background: var(--brand-soft); }
+.inbox-side-action { margin-top: 18px; }
 .inbox button.inbox-check-row {
   display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; column-gap: 16px; row-gap: 2px;
   align-items: start; box-sizing: border-box; width: 100%; min-height: 44px; margin: 0; padding: 10px 0;
@@ -183,11 +204,11 @@
 .inbox a.inbox-go:hover,
 .inbox a.inbox-go:active {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 14px;
-  border-radius: 8px; background: #1c1c1a; color: #fff; -webkit-text-fill-color: #fff;
+  border-radius: 8px; background: var(--brand, #b8432c); color: #fff; -webkit-text-fill-color: #fff;
   font-size: 14px; font-weight: 600; white-space: nowrap; text-decoration: none;
 }
 .inbox a.inbox-go svg { color: #fff; stroke: currentColor; }
-.inbox a.inbox-go:hover { background: #000; color: #fff; }
+.inbox a.inbox-go:hover { background: var(--brand-ink, #8c301d); color: #fff; }
 .inbox-foot { display: none; }
 
 .inbox-tabs { display: none; }

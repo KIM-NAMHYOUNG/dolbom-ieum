@@ -124,7 +124,7 @@ export default function VoicePage() {
         </p>
         <button
           type="button"
-          className={"voice-mic" + (state.kind === "recording" ? " recording" : "")}
+          className={"voice-mic" + (state.kind === "recording" ? " is-live" : "")}
           disabled={view.disabled}
           onClick={() => void tap()}
         >

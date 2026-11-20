@@ -214,3 +214,8 @@ mark { background: var(--watch-bg); color: var(--ink); box-decoration-break: clo
 .checkin-live-options input { width: 24px; height: 24px; min-height: 0; flex: 0 0 auto; margin: 0; accent-color: var(--primary); }
 .demo-workspace-notice { position: relative; z-index: 11; max-width: 1060px; margin: 16px auto; padding: 16px; border: 2px solid var(--accent); background: var(--soft); border-radius: 12px; }
 .demo-workspace-notice button { width: auto; }
+.md-app button {
+  width: auto; min-height: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; color: inherit; font-size: inherit; font-weight: inherit; line-height: inherit;
+}
+.md-app :is(input, textarea, select) { min-height: 0; margin: 0; }

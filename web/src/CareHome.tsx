@@ -1,31 +1,39 @@
 import { useEffect, useState } from "react";
-import { ChevronRight } from "lucide-react";
-import { listWhen, needsReview } from "./callInbox";
+import { needsReview } from "./callInbox";
+import { openHash } from "./desk-links";
+import { Icon } from "./icons";
 import { getCallHistory, type CallHistoryRow } from "./phone-api";
-import "./care-home.css";
 
-function aliasMark(alias: string) {
-  const parts = alias.trim().split(/\s+/);
-  const last = parts[parts.length - 1];
-  if (parts.length > 1 && last && last.length <= 2) return last;
-  return alias.trim().slice(0, 1) || "어";
-}
-
-function seoulDay(value: string | Date) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(value instanceof Date ? value : new Date(value));
-}
-
+const clock = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const shortDate = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric" });
 const upcomingStates = new Set(["scheduled", "queued", "ringing"]);
-const quick = [
-  { href: "#/call", label: "전화 받기", hint: "지금 안부를 받아요" },
-  { href: "#/voice", label: "음성 시험", hint: "마이크를 확인해요" },
-  { href: "#/checkin", label: "글 대화", hint: "글로 안부를 나눠요" },
-];
+const pastels = ["#E8F3FF", "#E8F8F0", "#FFF4E0", "#F3EEFF", "#FFE8EE", "#E7F6F4"];
+
+function pastel(name: string) {
+  return pastels[[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % pastels.length];
+}
+function channel(row: CallHistoryRow) {
+  return row.channel === "checkin" ? "글 안부 대화" : row.channel === "demo" ? "모의 통화" : "웹 안부 전화";
+}
+function statusText(row: CallHistoryRow) {
+  if (row.review_status === "pending") return "검토 대기";
+  if (row.review_status === "draft") return "임시저장";
+  if (row.review_status === "approved") return "승인 완료";
+  if (row.state === "no_answer") return "부재중";
+  if (upcomingStates.has(row.state)) return "예정";
+  return "통화 완료";
+}
+function tone(row: CallHistoryRow) {
+  if (row.review_status === "pending") return "wait";
+  if (row.review_status === "draft") return "draft";
+  if (row.review_status === "approved") return "ok";
+  if (row.state === "no_answer") return "miss";
+  return "text";
+}
 
 export function CareHome() {
   const [rows, setRows] = useState<CallHistoryRow[] | null>(null);
+  const [showAll, setShowAll] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     getCallHistory(controller.signal).then(list => {
@@ -33,82 +41,83 @@ export function CareHome() {
     }).catch(() => { if (!controller.signal.aborted) setRows([]); });
     return () => controller.abort();
   }, []);
-  const today = seoulDay(new Date());
-  const pending = rows?.filter(needsReview).length;
-  const todayCount = rows?.filter(row => row.occurred_at && seoulDay(row.occurred_at) === today).length;
-  const upcoming = rows?.filter(row => upcomingStates.has(row.state)).slice(0, 5) ?? [];
-  const recent = rows?.filter(row => !upcomingStates.has(row.state)).slice(0, 8) ?? [];
-  const headline = pending == null ? "통화를 확인하고 있어요" : pending > 0 ? `검토할 통화가 ${pending}건 있어요` : "검토할 통화가 없어요";
+  useEffect(() => {
+    const previous = document.title;
+    document.title = "업무 홈 · 돌봄이음";
+    return () => { document.title = previous; };
+  }, []);
+  const ordered = [...(rows ?? [])].sort((a, b) => (b.occurred_at ?? "").localeCompare(a.occurred_at ?? ""));
+  const toReview = ordered.filter(needsReview);
+  const approved = ordered.filter(row => row.review_status === "approved").length;
+  const upcoming = ordered.filter(row => upcomingStates.has(row.state) && row.occurred_at && Date.parse(row.occurred_at) > Date.now())
+    .sort((a, b) => (a.occurred_at ?? "").localeCompare(b.occurred_at ?? ""));
+  const queue = showAll || !toReview.length ? ordered : toReview;
+  const tiles = [
+    { label: "검토 대기", value: rows ? toReview.length : "—", href: "#/calls?pending=1", icon: "inbox", tone: "wait" },
+    { label: "승인 완료", value: rows ? approved : "—", href: "#/calls?range=approved", icon: "check", tone: "ok" },
+    { label: "예정된 전화", value: rows ? upcoming.length : "—", href: "#/call?view=booking", icon: "calendar", tone: "info" },
+    { label: "전체 기록", value: rows ? ordered.length : "—", href: "#/calls", icon: "file", tone: "info" },
+  ];
 
-  return (
-    <main className="care-home" aria-labelledby="care-home-title">
-      <header className="care-lead">
-        <h1 id="care-home-title">{headline}</h1>
-        <a className="care-cta" href={pending ? "#/calls?pending=1" : "#/call"}>{pending ? "검토하기" : "전화 받기"}</a>
-      </header>
-
-      <section className="care-stats" aria-label="오늘 요약">
-        <a href="#/calls?pending=1"><b>{pending ?? "—"}</b><span>검토 대기</span></a>
-        <a href="#/calls"><b>{todayCount ?? "—"}</b><span>오늘 통화</span></a>
-        <a href="#/call?view=booking"><b>{rows ? upcoming.length : "—"}</b><span>예정 통화</span></a>
-        <a href="#/calls"><b>{rows ? rows.length : "—"}</b><span>전체 기록</span></a>
-      </section>
-
-      <section className="care-table" aria-labelledby="care-recent-title">
-        <div className="care-block-head">
-          <h2 id="care-recent-title">최근 통화</h2>
-          <a href="#/calls">전체 보기</a>
+  return <main className="home">
+    <header className="home-head">
+      <div><p>오늘의 돌봄 업무</p><h1>업무 홈</h1></div>
+      <a className="btn primary" href="#/call?view=booking"><Icon name="calendar" size={16} />전화 예약</a>
+    </header>
+    <section className="kpis" aria-label="오늘 요약">
+      {tiles.map(tile => <a key={tile.label} href={tile.href}>
+        <span className={"kpi-icon is-" + tile.tone}><Icon name={tile.icon} size={18} /></span>
+        <b>{tile.value}</b>
+        <span>{tile.label}</span>
+      </a>)}
+    </section>
+    <div className="home-grid">
+      <section className="panel">
+        <header>
+          <h2>최근 통화·면담</h2>
+          <a href={toReview.length ? "#/calls?pending=1" : "#/calls"}>전체 보기</a>
+        </header>
+        <div className="seg" role="group" aria-label="업무 범위">
+          <button type="button" aria-pressed={!showAll && toReview.length > 0} disabled={!toReview.length} onClick={() => setShowAll(false)}>검토할 면담 <b>{toReview.length}</b></button>
+          <button type="button" aria-pressed={showAll || !toReview.length} onClick={() => setShowAll(true)}>전체 연락 <b>{ordered.length}</b></button>
         </div>
-        {rows === null && <p className="care-empty" role="status">통화를 불러오고 있어요…</p>}
-        {rows && recent.length === 0 && <p className="care-empty">아직 통화가 없어요. <a href="#/call">전화 받기</a></p>}
-        {recent.length > 0 && <table>
-          <thead><tr><th>이름</th><th>시각</th><th>상태</th></tr></thead>
+        {rows === null && <p className="muted" role="status">통화를 불러오고 있어요.</p>}
+        {rows && queue.length === 0 && <p className="muted">아직 등록된 통화가 없습니다.</p>}
+        {queue.length > 0 && <table className="rows">
+          <thead><tr><th>대상자</th><th>시각</th><th>채널</th><th>상태</th></tr></thead>
           <tbody>
-            {recent.map(row => <tr key={(row.call_id ?? row.session_id) + "-recent"}>
-              <td>
-                <a href="#/calls">
-                  <span className="care-initial" aria-hidden="true">{aliasMark(row.alias)}</span>
-                  {row.alias}
-                </a>
-              </td>
-              <td>{listWhen(row.occurred_at, new Date())}</td>
-              <td>{needsReview(row) ? "검토 대기" : row.review_status === "approved" ? "승인 완료" : "통화"}</td>
+            {queue.slice(0, 8).map(row => <tr key={(row.call_id ?? row.session_id) + "-home"}>
+              <td><a href={row.session_id ? openHash(row.session_id, null, "calls", needsReview(row) ? "pending" : "all") : "#/calls"}>
+                <i style={{ background: pastel(row.alias) }} aria-hidden="true">{row.alias.trim().slice(0, 1)}</i>
+                <span><b>{row.alias.includes("어르신") ? row.alias : `${row.alias} 어르신`}</b><small>{channel(row)}</small></span>
+              </a></td>
+              <td className="num">{row.occurred_at ? `${shortDate.format(new Date(row.occurred_at))} ${clock.format(new Date(row.occurred_at))}` : "—"}</td>
+              <td>{channel(row)}</td>
+              <td><span className={"badge is-" + tone(row)}>{statusText(row)}</span></td>
             </tr>)}
           </tbody>
         </table>}
       </section>
-
-      <div className="care-side">
-        <section className="care-block" aria-labelledby="care-upcoming-title">
-          <div className="care-block-head">
-            <h2 id="care-upcoming-title">오늘 예정</h2>
-            <a href="#/call?view=booking">예약</a>
-          </div>
-          {rows && upcoming.length === 0 && <p className="care-empty">예정된 통화가 없어요. <a href="#/call?view=booking">시간 정하기</a></p>}
-          {upcoming.length > 0 && <ul>
-            {upcoming.map(row => <li key={row.call_id ?? row.session_id}>
-              <a href="#/calls">
-                <span>
-                  <strong>{row.alias}</strong>
-                  <small>{listWhen(row.occurred_at, new Date())}</small>
-                </span>
-                <ChevronRight size={18} aria-hidden="true" />
-              </a>
-            </li>)}
-          </ul>}
+      <div className="home-side">
+        <section className="panel">
+          <header><h2>예정된 전화</h2><a href="#/call?view=booking">예약</a></header>
+          {rows && upcoming.length === 0 && <p className="muted">예정된 전화가 없습니다.</p>}
+          {upcoming.length > 0 && <ul className="agenda">{upcoming.slice(0, 4).map(row => <li key={(row.call_id ?? row.session_id) + "-up"}>
+            <a href="#/call?view=booking">
+              <b>{row.alias.includes("어르신") ? row.alias : `${row.alias} 어르신`}</b>
+              <span>{row.occurred_at ? `${shortDate.format(new Date(row.occurred_at))} ${clock.format(new Date(row.occurred_at))}` : "시각 미기록"}</span>
+            </a>
+          </li>)}</ul>}
         </section>
-        <section className="care-block" aria-labelledby="care-quick-title">
-          <div className="care-block-head"><h2 id="care-quick-title">빠른 작업</h2></div>
-          <ul>
-            {quick.map(item => <li key={item.href}>
-              <a href={item.href}>
-                <span><strong>{item.label}</strong><small>{item.hint}</small></span>
-                <ChevronRight size={18} aria-hidden="true" />
-              </a>
-            </li>)}
+        <section className="panel">
+          <header><h2>빠른 작업</h2></header>
+          <ul className="quick">
+            <li><a href="#/call">전화 받기<small>지금 안부를 받아요</small></a></li>
+            <li><a href="#/voice">음성 시험<small>마이크를 확인해요</small></a></li>
+            <li><a href="#/checkin">글 안부<small>글로 안부를 나눠요</small></a></li>
           </ul>
         </section>
       </div>
-    </main>
-  );
+    </div>
+  </main>;
 }

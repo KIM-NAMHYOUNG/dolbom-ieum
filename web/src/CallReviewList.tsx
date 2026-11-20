@@ -1,22 +1,25 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, CalendarPlus } from "lucide-react";
+import { useEffect, useState } from "react";
 import { apiErrorMessage } from "./api";
-import type { Turn } from "./api";
-import {
-  callResultLabel, checklistCaption, detailWhen, elapsedLabel, evidenceMark, groupCalls,
-  isRecord, listWhen, needsReview, reviewAction, reviewCell, rowKey, rowStatus, utteranceStamp,
-} from "./callInbox";
+import { isRecord, needsReview, rowKey } from "./callInbox";
+import DeskReview from "./DeskReview";
+import { listHash, openHash, rangeFromHash } from "./desk-links";
+import type { DeskRange } from "./desk-links";
+import { Icon } from "./icons";
 import { getCallHistory, type CallHistoryRow } from "./phone-api";
-import { historyLink, reviewLink } from "./route";
 import { getInterviewReview } from "./session-review-api";
-import type { InterviewReview, InterviewReviewRow } from "./session-review-api";
-import "./call-review-list.css";
+import type { InterviewReview } from "./session-review-api";
 
 type Data = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; rows: CallHistoryRow[] };
 
 const channelLabels: Record<CallHistoryRow["channel"], string> = {
-  web: "웹 안부 전화", demo: "모의 통화", checkin: "안부 대화",
+  web: "웹 안부 전화", demo: "모의 통화", checkin: "글 안부 대화",
 };
+const upcomingStates = new Set(["scheduled", "queued", "ringing"]);
+const dayHeading = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short" });
+const dayKeyFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" });
+const clockFormat = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const monthDay = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
+const weekdayFormat = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", weekday: "long" });
 
 function useMatchMedia(query: string) {
   const [matches, setMatches] = useState(() => window.matchMedia(query).matches);
@@ -30,151 +33,75 @@ function useMatchMedia(query: string) {
   return matches;
 }
 
-function initial(alias: string) {
-  const parts = alias.trim().split(/\s+/);
-  const last = parts[parts.length - 1];
-  if (parts.length > 1 && last && last.length <= 2) return last;
-  return alias.trim().slice(0, 1) || "어";
+function dayKey(iso: string | null) {
+  return iso ? dayKeyFormat.format(new Date(iso)) : "";
+}
+function clock(iso: string | null) {
+  return iso ? clockFormat.format(new Date(iso)) : "";
+}
+function queueStatus(row: CallHistoryRow) {
+  if (row.state === "no_answer" && !row.review_status) return { tone: "missed", text: "부재중" };
+  if (row.review_status === "pending") return { tone: "pending", text: "검토 대기" };
+  if (row.review_status === "draft") return { tone: "draft", text: "임시저장" };
+  if (row.review_status === "approved") return { tone: "approved", text: "승인 완료" };
+  if (row.state === "escalated") return { tone: "pending", text: "응급 종료" };
+  if (row.state === "scheduled" || row.state === "queued") return { tone: "", text: "예정" };
+  if (row.state === "ringing" || row.state === "in_progress") return { tone: "", text: "통화 중" };
+  if (row.state === "cancelled") return { tone: "", text: "취소" };
+  if (row.state === "no_answer") return { tone: "missed", text: "부재중" };
+  return { tone: "", text: "통화 완료" };
+}
+function elderName(alias: string) {
+  return alias.includes("어르신") ? alias : `${alias} 어르신`;
+}
+function inRange(row: CallHistoryRow, range: DeskRange) {
+  if (range === "pending") return needsReview(row);
+  if (range === "approved") return row.review_status === "approved";
+  return true;
+}
+function byNewest(a: CallHistoryRow, b: CallHistoryRow) {
+  return (b.occurred_at ?? "").localeCompare(a.occurred_at ?? "") || rowKey(b).localeCompare(rowKey(a));
 }
 
-function ReviewValue({ status }: { status: CallHistoryRow["review_status"] }) {
-  const cell = reviewCell(status);
-  return cell.tone === "text" ? <>{cell.text}</> : <span className={`inbox-chip-label is-${cell.tone}`}>{cell.text}</span>;
+const pastels = ["#E8F3FF", "#E8F8F0", "#FFF4E0", "#F3EEFF", "#FFE8EE", "#E7F6F4"];
+function pastel(name: string) {
+  return pastels[[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % pastels.length];
+}
+function Status({ row }: { row: CallHistoryRow }) {
+  const status = queueStatus(row);
+  return <span className={"md-state" + (status.tone ? " md-state-" + status.tone : "")}><i aria-hidden="true" />{status.text}</span>;
 }
 
-function Utterance({ turn, review, alias }: { turn: Turn; review: InterviewReview; alias: string }) {
-  const who = turn.speaker === "ai" ? "돌봄이음" : alias;
-  return <div className={"inbox-bubble " + (turn.speaker === "ai" ? "is-ai" : "is-elder")}>
-    <span>{utteranceStamp(turn.at, review.started_at, turn.index)} · {who}</span>
-    <p>{turn.text}</p>
-  </div>;
-}
-
-function Preview({
-  row,   review, reviewState, errorMessage, onRetry, layout, listTitle, clientId, kind, pendingOnly, onBack,
+export default function CallReviewList({
+  recordsOnly, clientId = null, sessionId = null, from = "calls",
 }: {
-  row: CallHistoryRow;
-  review: InterviewReview | null;
-  reviewState: "idle" | "loading" | "error";
-  errorMessage: string | null;
-  onRetry: () => void;
-  layout: "desktop" | "mobile";
-  listTitle: string;
-  clientId: string | null;
-  kind: "calls" | "records";
-  pendingOnly: boolean;
-  onBack: () => void;
-}) {
-  const [itemId, setItemId] = useState<string | null>(null);
-  useEffect(() => {
-    if (!review) { setItemId(null); return; }
-    setItemId(current => current && review.rows.some(item => item.id === current)
-      ? current
-      : review.rows.find(item => item.answer)?.id ?? review.rows[0]?.id ?? null);
-  }, [review]);
-  const action = reviewAction(row);
-  const href = row.session_id ? reviewLink(row.session_id, clientId, kind, pendingOnly) : null;
-  const when = row.occurred_at
-    ? `${detailWhen(row.occurred_at)} · ${channelLabels[row.channel]}`
-    : `시각 미기록 · ${channelLabels[row.channel]}`;
-  const missing = review ? review.rows.filter(item => item.answer == null).length : 0;
-  const active = review?.rows.find(item => item.id === itemId) ?? null;
-  const go = action && href ? <a className="inbox-go" href={href}>{action}</a> : null;
-  const summary = review?.rows.map(item => item.summary).filter(Boolean).slice(0, 3).join(" ") || callResultLabel(row.state);
-
-  return <>
-    <section className="inbox-preview" aria-label="통화 미리보기">
-      {layout === "mobile" && <div className="inbox-back">
-        <button type="button" onClick={onBack} aria-label="통화 목록으로"><ArrowLeft size={22} strokeWidth={1.75} aria-hidden="true" /></button>
-        <span>{listTitle}</span>
-      </div>}
-      <header className="inbox-detail-head">
-        <div>
-          <h2>{row.alias}</h2>
-          <p className="inbox-num">{when}</p>
-        </div>
-        {layout === "desktop" && go}
-      </header>
-      <div className="inbox-detail-scroll">
-        <div className="inbox-thread">
-        {review && <p className="inbox-meta">{checklistCaption(review.rows.length, missing)}</p>}
-        {reviewState === "loading" && <p className="inbox-meta" role="status">면담 내용을 확인하고 있어요.</p>}
-        {reviewState === "error" && <p className="inbox-alert" role="alert">{errorMessage ?? "면담 내용을 불러오지 못했어요."} <button type="button" onClick={onRetry}>다시 불러오기</button></p>}
-        {!row.session_id && <p className="inbox-meta">이 통화에는 연결된 면담이 없어요.</p>}
-        {review && review.rows.length > 0 && <ul className="inbox-check">
-          {review.rows.map(item => {
-            const mark = evidenceMark(item);
-            const on = item.id === active?.id;
-            return <li key={item.id}>
-              <button type="button" className={"inbox-check-row" + (on ? " is-on" : "")} aria-pressed={on} onClick={() => setItemId(item.id)}>
-                <span className="inbox-check-label">{item.label}</span>
-                <span className="inbox-check-value">{item.summary || "—"}</span>
-                <b className={mark.missing ? "is-miss" : "is-ok"}>{mark.missing ? "확인 필요" : "✓"}</b>
-              </button>
-            </li>;
-          })}
-        </ul>}
-        {review && review.rows.length === 0 && <p className="inbox-meta">{checklistCaption(0, 0)}</p>}
-        {review && active && <Evidence item={active} review={review} alias={row.alias} />}
-        </div>
-      </div>
-      {layout === "mobile" && <div className="inbox-foot">{go ?? <p>면담 기록이 없어요.</p>}</div>}
-    </section>
-    {layout === "desktop" && <aside className="inbox-panel" aria-label="통화 요약">
-      <details open>
-        <summary>AI 요약</summary>
-        <p className="inbox-summary">{summary}</p>
-      </details>
-      <details open>
-        <summary>대상자</summary>
-        <dl>
-          <div><dt>이름</dt><dd>{row.alias}</dd></div>
-          <div><dt>통화 결과</dt><dd>{callResultLabel(row.state)}</dd></div>
-          <div><dt>면담 기록</dt><dd><ReviewValue status={row.review_status} /></dd></div>
-          <div><dt>통화 후</dt><dd className="inbox-num">{elapsedLabel(row.occurred_at, new Date())}</dd></div>
-        </dl>
-      </details>
-    </aside>}
-  </>;
-}
-
-function Evidence({ item, review, alias }: { item: InterviewReviewRow; review: InterviewReview; alias: string }) {
-  const turns = [item.question, item.answer].filter((turn): turn is Turn => turn != null);
-  return <div className="inbox-evidence">
-    <h3>{item.label}</h3>
-    {turns.length > 0 ? <div className="inbox-utter">
-      {turns.map(turn => <Utterance turn={turn} review={review} alias={alias} key={turn.index} />)}
-    </div> : <p className="inbox-miss">이 항목에 연결된 근거 발화가 없어요.</p>}
-  </div>;
-}
-
-export default function CallReviewList({ recordsOnly, clientId = null, pendingOnly = false }: {
-  recordsOnly: boolean; clientId?: string | null; pendingOnly?: boolean;
+  recordsOnly: boolean;
+  clientId?: string | null;
+  sessionId?: string | null;
+  from?: "calls" | "records";
 }) {
   const [data, setData] = useState<Data>({ kind: "loading" });
   const [retry, setRetry] = useState(0);
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [detailOpen, setDetailOpen] = useState(false);
-  const [reviewTick, setReviewTick] = useState(0);
+  const [query, setQuery] = useState("");
+  const [orphanKey, setOrphanKey] = useState<string | null>(null);
+  const [review, setReview] = useState<InterviewReview | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
   const [reviewRetry, setReviewRetry] = useState(0);
-  const [loadingId, setLoadingId] = useState<string | null>(null);
-  const [reviewError, setReviewError] = useState<{ id: string; message: string } | null>(null);
-  const reviews = useRef(new Map<string, InterviewReview>());
-  const pushed = useRef(false);
-  const mobile = useMatchMedia("(max-width: 700px)");
-  const title = recordsOnly ? "면담 기록" : "안부 통화";
-  const kind = recordsOnly ? "records" : "calls";
+  const mobile = useMatchMedia("(max-width: 760px)");
+  const kind = recordsOnly ? "records" : from;
+  const range = rangeFromHash(window.location.hash);
+  const title = recordsOnly ? "면담 기록" : "안부 데스크";
 
   useEffect(() => {
     const controller = new AbortController();
-    setData({ kind: "loading" });
+    setData(current => current.kind === "ready" ? current : { kind: "loading" });
     getCallHistory(controller.signal).then(rows => {
       if (!controller.signal.aborted) setData({ kind: "ready", rows });
     }).catch(error => {
       if (!controller.signal.aborted) setData({ kind: "error", message: apiErrorMessage(error) });
     });
     return () => controller.abort();
-  }, [retry, recordsOnly]);
+  }, [retry]);
 
   useEffect(() => {
     const previous = document.title;
@@ -182,150 +109,171 @@ export default function CallReviewList({ recordsOnly, clientId = null, pendingOn
     return () => { document.title = previous; };
   }, [title]);
 
-  useEffect(() => {
-    const onPop = () => { pushed.current = false; setDetailOpen(false); };
-    window.addEventListener("popstate", onPop);
-    return () => window.removeEventListener("popstate", onPop);
-  }, []);
+  const rows = data.kind === "ready"
+    ? data.rows.filter(row => (!recordsOnly || isRecord(row)) && (!clientId || row.client_id === clientId))
+    : [];
+  const needle = query.trim();
+  const visible = rows.filter(row => inRange(row, range) && (!needle || [row.alias, row.occurred_at ?? "", channelLabels[row.channel], queueStatus(row).text].join(" ").includes(needle)))
+    .sort(byNewest);
+  const dates = [...new Set(visible.map(row => dayKey(row.occurred_at)))];
+  const selected = sessionId
+    ? rows.find(row => row.session_id === sessionId) ?? visible.find(row => row.session_id === sessionId) ?? null
+    : orphanKey
+      ? rows.find(row => rowKey(row) === orphanKey) ?? null
+      : mobile ? null : visible[0] ?? null;
+  const activeId = selected?.session_id ?? sessionId;
+  const showDetail = Boolean(activeId || orphanKey);
+  const personId = selected?.client_id ?? (review?.session_id === activeId ? review.client_id : null);
+  const clientRows = personId ? rows.filter(row => row.client_id === personId).sort(byNewest) : [];
+  const nextCall = clientRows.filter(row => upcomingStates.has(row.state) && row.occurred_at && Date.parse(row.occurred_at) >= Date.now() - 60_000)
+    .sort((a, b) => (a.occurred_at ?? "").localeCompare(b.occurred_at ?? ""))[0] ?? null;
+  const recent = clientRows.filter(row => row !== nextCall).slice(0, 4);
 
-  const rows = data.kind === "ready" ? data.rows.filter(row => !recordsOnly || isRecord(row)) : [];
-  const clients = new Map(rows.map(row => [row.client_id, row.alias]));
-  const byClient = rows.filter(row => !clientId || row.client_id === clientId);
-  const waitingCount = byClient.filter(needsReview).length;
-  const visible = pendingOnly ? byClient.filter(needsReview) : byClient;
-  const groups = groupCalls(visible);
-  const flat = [...groups.needs, ...groups.earlier];
-  const selected = flat.find(row => rowKey(row) === selectedKey) ?? flat[0] ?? null;
-  const selectedId = selected?.session_id ?? null;
-  const review = selectedId ? reviews.current.get(selectedId) ?? null : null;
-  void reviewTick;
-
   useEffect(() => {
-    if (!selectedId || reviews.current.has(selectedId)) { setLoadingId(null); return; }
+    if (!activeId) { setReview(null); setReviewError(null); return; }
     const controller = new AbortController();
-    setLoadingId(selectedId);
+    setReview(current => current?.session_id === activeId ? current : null);
     setReviewError(null);
-    getInterviewReview(selectedId, controller.signal).then(snapshot => {
-      if (controller.signal.aborted) return;
-      reviews.current.set(selectedId, snapshot);
-      setLoadingId(current => current === selectedId ? null : current);
-      setReviewTick(value => value + 1);
+    getInterviewReview(activeId, controller.signal).then(snapshot => {
+      if (!controller.signal.aborted) setReview(snapshot);
     }).catch(error => {
-      if (controller.signal.aborted) return;
-      setReviewError({ id: selectedId, message: apiErrorMessage(error) });
-      setLoadingId(current => current === selectedId ? null : current);
+      if (!controller.signal.aborted) setReviewError(apiErrorMessage(error));
     });
     return () => controller.abort();
-  }, [selectedId, reviewRetry]);
+  }, [activeId, reviewRetry]);
 
-  function choose(row: CallHistoryRow) {
-    setSelectedKey(rowKey(row));
-    if (!window.matchMedia("(max-width: 700px)").matches) return;
-    setDetailOpen(true);
-    if (!pushed.current) {
-      window.history.pushState({ callInboxDetail: true }, "");
-      pushed.current = true;
-    }
-  }
-  function closeDetail() {
-    if (pushed.current) {
-      pushed.current = false;
-      window.history.back();
-    }
-    setDetailOpen(false);
-  }
-  function showPending(next: boolean) {
-    if (next !== pendingOnly) window.location.hash = historyLink(kind, clientId, next);
-  }
-
-  const booking = new URLSearchParams({ view: "booking" });
-  if (clientId) booking.set("client", clientId);
-  const now = new Date();
-  const showMobileDetail = mobile && detailOpen && selected != null;
   useEffect(() => {
-    document.body.classList.toggle("shell-detail", showMobileDetail);
+    document.body.classList.toggle("shell-detail", mobile && showDetail);
     return () => document.body.classList.remove("shell-detail");
-  }, [showMobileDetail]);
+  }, [mobile, showDetail]);
 
-  function renderRow(row: CallHistoryRow) {
-    const key = rowKey(row);
-    const on = selected != null && key === rowKey(selected);
-    const status = rowStatus(row);
-    const tone = status.chips[0]?.tone ?? (row.review_status === "approved" ? "ok" : "text");
-    return <button type="button" className={"inbox-item" + (on ? " is-on" : "") + (status.dim ? " is-off" : "")}
-      key={key} aria-pressed={on} onClick={() => choose(row)}>
-      <span className="inbox-avatar" aria-hidden="true">{initial(row.alias)}</span>
-      <span className={"inbox-dot is-" + tone} aria-hidden="true" />
-      <span className="inbox-name">{row.alias}</span>
-      <time className="inbox-when inbox-num" dateTime={row.occurred_at ?? undefined}>{listWhen(row.occurred_at, now)}</time>
-      <span className="inbox-line">{status.text || channelLabels[row.channel]}</span>
-    </button>;
+  function goList() {
+    setOrphanKey(null);
+    window.location.hash = listHash(kind, clientId, rangeFromHash(window.location.hash));
+  }
+  function choose(row: CallHistoryRow) {
+    if (!row.session_id) {
+      setOrphanKey(rowKey(row));
+      if (window.location.hash.startsWith("#/review")) {
+        window.location.hash = listHash(kind, clientId, rangeFromHash(window.location.hash));
+      }
+      return;
+    }
+    setOrphanKey(null);
+    const next = openHash(row.session_id, clientId, kind, rangeFromHash(window.location.hash));
+    if (window.location.hash !== next) window.location.hash = next;
+  }
+  function applyRange(nextRange: DeskRange) {
+    const currentRange = rangeFromHash(window.location.hash);
+    if (currentRange === nextRange) return;
+    const pool = rows.filter(row => inRange(row, nextRange));
+    const still = sessionId ? pool.find(row => row.session_id === sessionId) : null;
+    const first = pool.find(row => row.session_id);
+    if (!mobile && (still?.session_id || first?.session_id)) {
+      window.location.hash = openHash((still ?? first)!.session_id!, clientId, kind, nextRange);
+      return;
+    }
+    setOrphanKey(null);
+    window.location.hash = listHash(kind, clientId, nextRange);
+  }
+  function saved(snapshot: InterviewReview) {
+    setReview(snapshot);
+    setData(current => current.kind === "ready" ? {
+      kind: "ready",
+      rows: current.rows.map(row => row.session_id === snapshot.session_id
+        ? { ...row, review_status: snapshot.status === "approved" ? "approved" : "draft" }
+        : row),
+    } : current);
+    setRetry(value => value + 1);
   }
 
-  const preview = selected ? <Preview
-    key={rowKey(selected)}
-    row={selected}
-    review={review}
-    reviewState={!selected.session_id ? "idle" : loadingId === selected.session_id ? "loading" : reviewError?.id === selected.session_id ? "error" : review ? "idle" : "loading"}
-    errorMessage={reviewError?.id === selected.session_id ? reviewError.message : null}
-    onRetry={() => { if (selected.session_id) { reviews.current.delete(selected.session_id); setReviewRetry(value => value + 1); } }}
-    layout={showMobileDetail ? "mobile" : "desktop"}
-    listTitle={title}
-    clientId={clientId}
-    kind={kind}
-    pendingOnly={pendingOnly}
-    onBack={closeDetail}
-  /> : null;
+  const previewClient = selected?.client_id ?? review?.client_id ?? null;
+  const previewHref = previewClient ? `#/call?${new URLSearchParams({ client: previewClient })}` : "#/call";
+  const bookingHref = previewClient
+    ? `#/call?${new URLSearchParams({ view: "booking", client: previewClient })}`
+    : "#/call?view=booking";
+  const channel = selected ? channelLabels[selected.channel] : review?.channel === "web" ? "웹 안부 전화" : review?.channel === "demo" ? "모의 통화" : "안부 면담";
 
-  return <div className={"inbox" + (showMobileDetail ? " is-detail" : "")}>
-    <main className="inbox-list">
-      <div className="inbox-list-head">
-        <h1>{title}</h1>
-        <div className="inbox-tools">
-          {!recordsOnly && <a className="inbox-icon" href={`#/call?${booking}`} aria-label="안부 전화 예약"><CalendarPlus size={16} strokeWidth={1.75} aria-hidden="true" /></a>}
+  const alias = selected?.alias ?? review?.alias ?? "어르신";
+  const highlight = review?.session_id === activeId ? review.rows.map(row => row.summary).filter(Boolean).slice(0, 2) : [];
+  return <main className={"inbox" + (showDetail ? " is-detail" : "")}>
+    <section className="q" aria-label="통화 선택">
+      <header>
+        <div className="q-title"><h2>{recordsOnly ? "면담 기록" : "통화 목록"}</h2><em>{rows.length}</em></div>
+        <label className="search"><Icon name="search" size={16} />
+          <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="이름 또는 통화일 검색" aria-label="통화 검색" />
+        </label>
+        <div className="seg" role="group" aria-label="통화 필터">
+          {([["all", "전체"], ["pending", "검토 대기"], ["approved", "승인"]] as const).map(([key, label]) =>
+            <button key={key} type="button" aria-pressed={range === key} onClick={() => applyRange(key)}>{label}</button>)}
         </div>
+        {clientId && <p className="note"><a href={listHash(kind, null, range)}>전체 대상자 보기</a></p>}
+      </header>
+      <div className="q-body">
+        {data.kind === "loading" && <p className="note" role="status">기록을 불러오고 있어요.</p>}
+        {data.kind === "error" && <div className="note" role="alert"><p>{data.message}</p><button type="button" onClick={() => setRetry(value => value + 1)}>다시 불러오기</button></div>}
+        {data.kind === "ready" && dates.map(date => <div key={date || "undated"}>
+          <h3>{date ? dayHeading.format(new Date(date + "T12:00:00+09:00")) : "시각 미기록"}</h3>
+          {visible.filter(row => dayKey(row.occurred_at) === date).map(row => {
+            const on = selected ? rowKey(row) === rowKey(selected) : row.session_id === sessionId;
+            const preview = on && highlight[0] ? highlight[0] : channelLabels[row.channel];
+              return <button key={rowKey(row)} type="button" className="q-row" aria-pressed={on} onClick={() => choose(row)}>
+              <i style={{ background: pastel(row.alias) }} aria-hidden="true">{row.alias.trim().slice(0, 1)}</i>
+              <strong>{elderName(row.alias)}</strong>
+              <time>{clock(row.occurred_at)}</time>
+              <small>{preview}</small>
+              <Status row={row} />
+            </button>;
+          })}
+        </div>)}
+        {data.kind === "ready" && visible.length === 0 && <div className="note">
+          <p>{needle ? "일치하는 통화가 없습니다." : range === "pending" ? "검토 대기 중인 통화가 없습니다." : range === "approved" ? "승인한 통화가 없습니다." : recordsOnly ? "아직 종료된 면담 기록이 없습니다." : "아직 통화 기록이 없습니다."}</p>
+          {(needle || range !== "all") && <button type="button" onClick={() => { setQuery(""); applyRange("all"); }}>전체 통화 보기</button>}
+        </div>}
       </div>
-      {data.kind === "loading" && <p className="inbox-note" role="status">기록을 불러오고 있어요…</p>}
-      {data.kind === "error" && <div className="inbox-note"><p role="alert">{data.message}</p>
-        <button type="button" className="inbox-text-btn" onClick={() => setRetry(value => value + 1)}>다시 불러오기</button></div>}
-      {data.kind === "ready" && <>
-        <div className="inbox-filters">
-          <div className="inbox-seg" role="group" aria-label="검토 범위">
-            <button type="button" aria-pressed={pendingOnly} onClick={() => showPending(true)}>검토 대기 <b>{waitingCount}</b></button>
-            <button type="button" aria-pressed={!pendingOnly} onClick={() => showPending(false)}>전체 <b>{byClient.length}</b></button>
-          </div>
-          <label className="inbox-filter" htmlFor="inbox-client">
-            <span>대상자</span>
-            <select id="inbox-client" name="client" value={clientId ?? ""} aria-label="대상자" onChange={event => {
-              window.location.hash = historyLink(kind, event.target.value, pendingOnly);
-            }}>
-              <option value="">전체</option>
-              {clientId && !clients.has(clientId) && <option value={clientId}>{data.rows.find(row => row.client_id === clientId)?.alias ?? "선택한 대상자"}</option>}
-              {[...clients].sort((a, b) => a[1].localeCompare(b[1], "ko")).map(([id, alias]) => <option value={id} key={id}>{alias}</option>)}
-            </select>
-          </label>
-        </div>
-        <div className="inbox-scroll">
-          {groups.needs.length > 0 && <section>
-            <h2>검토 필요</h2>
-            {groups.needs.map(renderRow)}
-          </section>}
-          {groups.earlier.length > 0 && <section>
-            <h2>이전 통화</h2>
-            {groups.earlier.map(renderRow)}
-          </section>}
-          {flat.length === 0 && <div className="inbox-note">
-            <p>{pendingOnly ? "검토 대기 중인 기록이 없어요." : recordsOnly ? "아직 종료된 면담 기록이 없어요." : "아직 통화 기록이 없어요."}</p>
-            {pendingOnly ? <a href={historyLink(kind, clientId)}>전체 상태 보기</a>
-              : clientId ? <a href={historyLink(kind)}>전체 대상자 보기</a>
-              : recordsOnly ? <a href="#/calls">통화 목록 보기</a>
-              : <a href="#/call?view=booking">첫 안부 전화 예약</a>}
-          </div>}
-        </div>
-      </>}
-    </main>
-    {showMobileDetail ? preview : !mobile && (preview ?? <section className="inbox-preview inbox-preview-empty" aria-label="통화 미리보기">
-      <p>표시할 통화가 없어요.</p>
-    </section>)}
-  </div>;
+    </section>
+    <div className="work">
+      <button className="back" type="button" onClick={goList}><Icon name="arrow-left" size={16} />통화 목록</button>
+      {activeId && review?.session_id === activeId && <DeskReview review={review}
+        listStatus={selected?.review_status ?? (review.status === "approved" ? "approved" : null)}
+        channelLabel={channel} onBack={goList} onSaved={saved} />}
+      {activeId && !review && !reviewError && <p className="note" role="status">면담 기록을 불러오고 있습니다.</p>}
+      {activeId && reviewError && <div className="note" role="alert"><p>{reviewError}</p><button type="button" onClick={() => setReviewRetry(value => value + 1)}>다시 불러오기</button></div>}
+      {!activeId && selected && <p className="note">이 통화에는 연결된 면담이 없습니다.</p>}
+      {!activeId && !selected && !mobile && <p className="note">왼쪽 목록에서 통화를 선택해 주세요.</p>}
+    </div>
+    {(selected || review) && <aside className="rail" aria-label={alias + "의 연락 수첩"}>
+      <div className="who">
+        <i style={{ background: pastel(alias) }} aria-hidden="true">{alias.trim().slice(0, 1)}</i>
+        <strong>{elderName(alias)}</strong>
+        <span>통화 {clientRows.length}건</span>
+      </div>
+      <section className="summary-card">
+        <h3><Icon name="activity" size={15} />면담 핵심 요약</h3>
+        {highlight.length > 0 ? <ul>{highlight.map(line => <li key={line}>{line}</li>)}</ul> : <p>요약을 불러오면 여기에 핵심만 모읍니다.</p>}
+        {selected && <Status row={selected} />}
+      </section>
+      <dl className="facts">
+        <div><dt>채널</dt><dd>{channel}</dd></div>
+        <div><dt>최근 시각</dt><dd>{selected?.occurred_at ? new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(selected.occurred_at)) : "—"}</dd></div>
+      </dl>
+      <section className="next-card">
+        <h3>다음 안부 전화</h3>
+        {nextCall?.occurred_at ? <p><b>{weekdayFormat.format(new Date(nextCall.occurred_at))} {clock(nextCall.occurred_at)}</b><span>{channelLabels[nextCall.channel]}</span></p> : <p>예정된 전화가 없습니다.</p>}
+        <a href={bookingHref}>{nextCall ? "예약 일정 보기" : "전화 예약하기"} <Icon name="arrow-up-right" size={14} /></a>
+      </section>
+      <section>
+        <h3>최근 연락</h3>
+        {recent.length === 0 && <p className="note">기록된 연락이 없습니다.</p>}
+        <ul className="recent">{recent.map(row => <li key={rowKey(row)}>
+          <button type="button" onClick={() => choose(row)} aria-current={selected && rowKey(row) === rowKey(selected) ? "true" : undefined}>
+            <time>{row.occurred_at ? `${monthDay.format(new Date(row.occurred_at))} · ${clock(row.occurred_at)}` : "시각 미기록"}</time>
+            <span>{channelLabels[row.channel]}</span>
+            <Status row={row} />
+          </button>
+        </li>)}</ul>
+      </section>
+      <a className="preview" href={previewHref}>수신 미리보기</a>
+    </aside>}
+  </main>;
 }

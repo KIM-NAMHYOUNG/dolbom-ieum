@@ -19,7 +19,34 @@ export type RecordingOptions = {
   onCandidate?: (snapshot: RecordingSnapshot) => void;
   onSpeechResumed?: () => void;
   onLimit?: () => void;
+  onLevel?: (level: number) => void;
 };
+
+function startLevelMeter(stream: MediaStream, onLevel?: (level: number) => void) {
+  if (!onLevel || typeof AudioContext === "undefined") return () => {};
+  try {
+    const context = new AudioContext();
+    void context.resume().catch(() => {});
+    const source = context.createMediaStreamSource(stream);
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 256;
+    source.connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    const timer = window.setInterval(() => {
+      analyser.getFloatTimeDomainData(samples);
+      let sum = 0;
+      for (const value of samples) sum += value * value;
+      onLevel(Math.min(1, Math.sqrt(sum / samples.length) / 0.08));
+    }, 80);
+    return () => {
+      window.clearInterval(timer);
+      source.disconnect();
+      void context.close().catch(() => {});
+    };
+  } catch {
+    return () => {};
+  }
+}
 
 async function checkResponse(response: Response): Promise<Response> {
   if (response.status === 401) {
@@ -153,8 +180,13 @@ export async function startRecording(options: RecordingOptions = {}, turnStart?:
     if (pcm) {
       try {
         const capture = await pcm.start(stream);
+        const stopMeter = startLevelMeter(stream, options.onLevel);
         options.signal?.removeEventListener("abort", abortSetup);
-        return capture;
+        return {
+          ...capture,
+          cancel() { stopMeter(); capture.cancel(); },
+          async stop() { stopMeter(); return capture.stop(); },
+        };
       }
       catch (error) {
         pcm.close();
@@ -173,12 +205,14 @@ export async function startRecording(options: RecordingOptions = {}, turnStart?:
       : new MediaRecorder(stream);
     const chunks: Blob[] = [];
     let recordingError: Error | null = null;
+    let stopMeter = () => {};
     function interrupted() {
       if (recordingError) return;
       recordingError = new Error("녹음이 중단됐어요. 마이크를 확인하고 다시 말씀해 주세요.");
       options.onInterrupted?.(recordingError);
     }
     function cleanup() {
+      stopMeter();
       options.signal?.removeEventListener("abort", abortSetup);
       closeMonitor();
       for (const track of stream.getTracks()) {
@@ -200,6 +234,7 @@ export async function startRecording(options: RecordingOptions = {}, turnStart?:
     recorder.start();
     const startedAt = performance.now();
     monitor?.start(stream);
+    stopMeter = startLevelMeter(stream, options.onLevel);
     return {
       startedAt,
       speechDetected: () => monitor?.speechDetected() ?? null,

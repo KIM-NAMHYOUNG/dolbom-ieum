@@ -28,29 +28,39 @@
   font-size: 15px;
 }
 
-.app-shell .webcall-page { background: transparent; }
-.app-shell .webcall-panels { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.app-shell main.webcall-page { width: 100%; max-width: none; margin: 0; padding: 0; background: transparent; }
+.app-shell .webcall-heading { display: flex; align-items: flex-end; justify-content: space-between; margin: 0 0 24px; }
+.app-shell .webcall-panels {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
+}
 .app-shell .webcall-panels > .webcall-setup {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  grid-column: 1 / -1;
+  align-items: stretch;
+  grid-column: 1 / 8;
+  grid-row: 1 / span 2;
   margin: 0;
-  padding: 12px 0 8px;
+  padding: 28px 24px 24px;
   border: 0;
-  background: transparent;
+  border-radius: 12px;
+  background: #fff;
 }
 .app-shell .webcall-setup .receiver-face {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: flex-start;
   gap: 10px;
   width: 100%;
   margin: 0;
-  padding: 12px 0 0;
+  padding: 8px 0 0;
   background: transparent;
   color: #191f28;
 }
+.app-shell .webcall-setup .receiver-face > * { align-self: center; }
 .app-shell .call-avatar {
   display: grid;
   place-items: center;
@@ -93,22 +103,23 @@
 .app-shell .webcall-reception[data-enabled="true"] { background: #e8f3ff; color: #3182f6; }
 .app-shell .webcall-setup .receiver-controls { width: min(420px, 100%); }
 .app-shell .webcall-start { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.app-shell .webcall-page .call-answer {
-  display: grid;
-  place-items: center;
-  width: 72px;
-  height: 72px;
-  margin: 8px auto;
-  padding: 8px;
-  border: 0;
-  border-radius: 50%;
-  background: #03b26c;
-  color: #fff;
-  -webkit-text-fill-color: #fff;
-  font-size: 14px;
+.app-shell .call-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: 20px; }
+.app-shell .webcall-page .call-actions button.call-answer,
+.app-shell .webcall-page .call-actions button.call-decline {
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  height: 52px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 16px;
   font-weight: 700;
 }
-.app-shell .webcall-page .call-answer:hover:enabled { background: #029a5c; }
+.app-shell .webcall-page .call-actions button.call-answer { border: 0; background: #03b26c; color: #fff; -webkit-text-fill-color: #fff; }
+.app-shell .webcall-page .call-actions button.call-answer:hover:enabled { background: #029a5c; }
+.app-shell .webcall-page .call-actions button.call-decline { border: 1px solid #f04452; background: #fff; color: #f04452; -webkit-text-fill-color: #f04452; }
+.app-shell .webcall-page .call-actions button.call-decline:disabled { border-color: #e5e8eb; background: #fff; color: #8b95a1; -webkit-text-fill-color: #8b95a1; }
 .app-shell .webcall-page .webcall-start > button:not(.call-answer),
 .app-shell .checkin-page .checkin-setup > button,
 .app-shell .srv-page .srv-primary,
@@ -132,10 +143,13 @@
 }
 .app-shell .webcall-panels > .webcall-booking,
 .app-shell .webcall-panels > .webcall-log {
+  grid-column: 8 / -1;
+  height: auto;
   margin: 0;
-  padding: 18px 18px 8px;
+  padding: 18px 20px 8px;
   border: 0;
-  border-radius: 16px;
+  border-top: 0;
+  border-radius: 12px;
   background: #fff;
 }
 .app-shell .webcall-page :is(select, input[type="datetime-local"]) {
@@ -281,6 +295,9 @@
 .app-shell .staff-page button.secondary { border-color: #e5e8eb; color: #3182f6; background: #fff; }
 .app-shell .srv-page .srv-primary { background: #3182f6; border-color: #3182f6; color: #fff; }
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .app-shell .webcall-panels { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .webcall-panels > .webcall-setup,
+  .app-shell .webcall-panels > .webcall-booking,
+  .app-shell .webcall-panels > .webcall-log { grid-column: 1; grid-row: auto; }
 }

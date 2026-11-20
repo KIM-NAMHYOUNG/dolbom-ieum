@@ -117,13 +117,12 @@
 .app-main.is-inbox { display: flex; flex-direction: column; overflow: hidden; background: #fff; }
 .app-main.is-inbox > .inbox { flex: 1; min-height: 0; }
 .app-page {
-  width: min(960px, calc(100% - 48px));
+  width: 100%;
+  box-sizing: border-box;
   margin: 0;
-  padding: 28px 0 48px;
+  padding: 32px;
 }
-.app-page:has(.care-home) { display: flex; flex: 1 0 auto; flex-direction: column; box-sizing: border-box; }
-.app-page:has(.voice-test-page),
-.app-page:has(.webcall-page) { width: min(880px, calc(100% - 64px)); margin-inline: auto; }
+.app-page:has(.care-home) { display: flex; flex: 1 0 auto; flex-direction: column; }
 .app-page:has(.checkin-page.has-session),
 .app-page:has(.webcall-conversation) {
   width: 100%;
@@ -140,7 +139,7 @@
 @media (max-width: 700px) {
   .app-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .app-side { display: none; }
-  .app-page { width: calc(100% - 32px); margin-inline: auto; padding-top: 16px; padding-bottom: 20px; }
+  .app-page { width: 100%; margin: 0; padding: 16px 16px 20px; }
   .app-tabs {
     display: flex;
     overflow-x: auto;

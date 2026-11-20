@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Bell, BellOff, CalendarClock, ChevronDown, History, Phone, RefreshCw, Settings2 } from "lucide-react";
+import { Bell, BellOff, CalendarClock, ChevronDown, History, RefreshCw, Settings2 } from "lucide-react";
 import { apiErrorMessage, apiErrorStatus, getClients } from "./api";
 import type { SessionView, SupportPlan } from "./api";
 import CheckinPage, { ChatAvatar, PhoneIcon } from "./CheckinPage";
@@ -395,8 +395,11 @@ export default function WebCallPage({ initialClientId, view }: { initialClientId
     if (creationPending && busy !== "create") return <button type="button" disabled={working}
       onClick={() => void schedule(creations.current.get(clientId)?.kind ?? "test")}>같은 통화 요청 다시 확인</button>;
     return <>
-      <button type="button" className="call-answer" disabled={working} aria-busy={busy === "create"}
-        onClick={() => void schedule("test", true)}><Phone aria-hidden="true" size={28} />{busy === "create" ? "준비 중" : "받기"}</button>
+      <div className="call-actions">
+        <button type="button" className="call-decline" disabled>거절</button>
+        <button type="button" className="call-answer" disabled={working} aria-busy={busy === "create"}
+          onClick={() => void schedule("test", true)}>{busy === "create" ? "준비 중" : "받기"}</button>
+      </div>
       <p className="helper">5초 뒤에 벨이 울려요. ‘받기’를 누르면 마이크가 켜지고 말씀하신 답변을 자동으로 보내요.</p>
     </>;
   }

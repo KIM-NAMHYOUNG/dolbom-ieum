@@ -1,76 +1,54 @@
-import { useEffect, useState } from "react";
-import { FileText, House, MessageSquare, Mic, Phone, PhoneIncoming, Settings, Users } from "lucide-react";
 import type { ReactNode } from "react";
-import { needsReview } from "./callInbox";
-import { getCallHistory } from "./phone-api";
-import { historyLink } from "./route";
+import { Icon } from "./icons";
 import type { Route } from "./route";
 import "./app-shell.css";
+import "./desk.css";
 
-type ItemId = "home" | "calls" | "phone" | "checkin" | "voice" | "clients" | "records";
+type Section = "home" | "desk" | "schedule" | "other";
 
-function activeItem(route: Route): ItemId {
-  switch (route.kind) {
-    case "calls":
-    case "review": return "calls";
-    case "call": return "phone";
-    case "checkin": return "checkin";
-    case "voice": return "voice";
-    case "staff": return "clients";
-    case "records":
-    case "report": return "records";
-    default: return "home";
-  }
+function sectionOf(route: Route): Section {
+  if (route.kind === "home") return "home";
+  if (route.kind === "calls" || route.kind === "records" || route.kind === "review") return "desk";
+  if (route.kind === "call") return "schedule";
+  return "other";
 }
 
-export default function AppShell({ route, inbox, children }: { route: Route; inbox: boolean; children: ReactNode }) {
+export default function AppShell({ route, inbox, canvas, children }: {
+  route: Route; inbox: boolean; canvas: boolean; children: ReactNode;
+}) {
   const client = "clientId" in route ? route.clientId : null;
-  const clientQuery = client ? `?${new URLSearchParams({ client })}` : "";
-  const current = activeItem(route);
-  const [pending, setPending] = useState<number | null>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    getCallHistory(controller.signal).then(rows => {
-      if (!controller.signal.aborted) setPending(rows.filter(needsReview).length);
-    }).catch(() => { if (!controller.signal.aborted) setPending(null); });
-    return () => controller.abort();
-  }, [route.kind]);
-  const items: { id: ItemId; label: string; title: string; href: string; Icon: typeof House; count?: number | null }[] = [
-    { id: "home", label: "홈", title: "오늘의 안부", href: "#/", Icon: House },
-    { id: "calls", label: "통화", title: "통화 목록", href: historyLink("calls", client), Icon: Phone, count: pending },
-    { id: "phone", label: "전화", title: "전화 받기", href: `#/call${clientQuery}`, Icon: PhoneIncoming },
-    { id: "checkin", label: "글", title: "글 대화", href: `#/checkin${clientQuery}`, Icon: MessageSquare },
-    { id: "voice", label: "음성", title: "음성 시험", href: "#/voice", Icon: Mic },
-    { id: "clients", label: "대상", title: "대상자", href: "#/staff?view=clients", Icon: Users },
-    { id: "records", label: "기록", title: "면담 기록", href: historyLink("records", client), Icon: FileText },
+  const section = sectionOf(route);
+  const callsHref = client ? `#/calls?${new URLSearchParams({ client })}` : "#/calls";
+  const scheduleParams = new URLSearchParams({ view: "booking" });
+  if (client) scheduleParams.set("client", client);
+  const tools: { href: string; label: string; current: boolean }[] = [
+    { href: client ? `#/checkin?${new URLSearchParams({ client })}` : "#/checkin", label: "글 안부", current: route.kind === "checkin" },
+    { href: "#/voice", label: "음성 시험", current: route.kind === "voice" },
+    { href: "#/staff?view=clients", label: "대상자", current: route.kind === "staff" },
+    { href: client ? `#/records?${new URLSearchParams({ client })}` : "#/records", label: "면담 기록", current: route.kind === "records" || (route.kind === "review" && route.from === "records") },
+    { href: "#/staff", label: "작업 공간", current: false },
   ];
+  const nav = [
+    ["home", "업무 홈", "#/"],
+    ["desk", "통화·면담", callsHref],
+    ["schedule", "전화 일정", `#/call?${scheduleParams}`],
+  ] as const;
 
-  return <div className="app-shell">
-    <nav className="app-side" aria-label="주요 메뉴">
-      <a className="app-brand" href="#/">
-        <span aria-hidden="true">돌</span>
-        <strong>돌봄이음</strong>
-      </a>
-      <div className="app-nav">
-        {items.map(item => <a key={item.id} href={item.href} title={item.title} aria-current={current === item.id ? "page" : undefined}>
-          <item.Icon size={20} strokeWidth={1.75} aria-hidden="true" />
-          <span>{item.label}</span>
-          {item.count != null && item.count > 0 && <em>{item.count}</em>}
-        </a>)}
-      </div>
-      <div className="app-user">
-        <span aria-hidden="true">직</span>
-        <strong>돌봄 직원</strong>
-        <a href="#/staff" aria-label="작업 공간"><Settings size={18} strokeWidth={1.75} aria-hidden="true" /></a>
-      </div>
-    </nav>
-    <div className={"app-main" + (inbox ? " is-inbox" : "")}>
-      {inbox ? children : <div className="app-page">{children}</div>}
+  return <div className="app-shell md-app">
+    <header className="md-global">
+      <a className="md-logo" href="#/" aria-label="돌봄이음 업무 홈"><span className="md-logo-mark"><Icon name="link" size={23} /></span>돌봄이음</a>
+      <nav className="md-global-nav" aria-label="주 메뉴">
+        {nav.map(([id, label, href]) => <a key={id} href={href} aria-current={section === id ? "page" : undefined}>{label}</a>)}
+      </nav>
+      <details className="md-tools">
+        <summary><span aria-hidden="true">●</span> 다른 업무</summary>
+        <nav aria-label="다른 업무">
+          {tools.map(item => <a key={item.label} href={item.href} aria-current={item.current ? "page" : undefined}>{item.label}</a>)}
+        </nav>
+      </details>
+    </header>
+    <div className={"md-paper app-main" + (inbox ? " is-inbox" : "")}>
+      {inbox ? children : <div className={"app-page" + (canvas ? " is-canvas" : "")}>{children}</div>}
     </div>
-    <nav className="app-tabs" aria-label="주요 메뉴">
-      {items.map(item => <a key={item.id} href={item.href} aria-current={current === item.id ? "page" : undefined}>
-        <item.Icon size={20} strokeWidth={1.75} aria-hidden="true" /><span>{item.label}</span>
-      </a>)}
-    </nav>
   </div>;
 }

@@ -4,11 +4,10 @@ import { CareHome } from "./CareHome";
 import StaffPage from "./StaffPage";
 import InterviewReportPage from "./InterviewReportPage";
 import CallReviewList from "./CallReviewList";
-import SessionReviewPage from "./SessionReviewPage";
 import VoicePage from "./VoicePage";
 import WebCallPage from "./WebCallPage";
 import AppShell from "./AppShell";
-import { historyLink, parseRoute } from "./route";
+import { parseRoute } from "./route";
 import { hasDemoChanged } from "./api";
 import "./entry.css";
 import "./review-navigation.css";
@@ -18,7 +17,8 @@ export default function App() {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   const [demoChanged, setDemoChanged] = useState(hasDemoChanged);
   const booking = route.kind === "call" && route.view === "booking";
-  const inbox = route.kind === "calls" || route.kind === "records";
+  const inbox = route.kind === "calls" || route.kind === "records" || route.kind === "review";
+  const canvas = route.kind === "home" || route.kind === "call";
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [route.kind, booking]);
   useEffect(() => {
     document.body.classList.toggle("checkin-screen", route.kind === "checkin" || route.kind === "call");
@@ -43,8 +43,8 @@ export default function App() {
       case "call": return <WebCallPage key={route.clientId ?? "call"} initialClientId={route.clientId ?? undefined} view={route.view} />;
       case "staff": return <StaffPage sessionId={route.sessionId} view={route.view} />;
       case "calls":
-      case "records": return <CallReviewList recordsOnly={route.kind === "records"} clientId={route.clientId} pendingOnly={route.pending} />;
-      case "review": return <SessionReviewPage key={route.sessionId} sessionId={route.sessionId} listHref={historyLink(route.from, route.clientId, route.pending)} />;
+      case "records": return <CallReviewList recordsOnly={route.kind === "records"} clientId={route.clientId} from={route.kind} />;
+      case "review": return <CallReviewList recordsOnly={route.from === "records"} clientId={route.clientId} sessionId={route.sessionId} from={route.from} />;
       case "report": return <InterviewReportPage key={route.sessionId} sessionId={route.sessionId} />;
       case "voice": return <VoicePage />;
       default: { const exhaustive: never = route; return exhaustive; }
@@ -54,6 +54,6 @@ export default function App() {
   return <div className="app-frame">
     {demoChanged && <div className="demo-workspace-notice" role="alert"><p>시연 자료가 새로 준비됐어요. 작성 중인 내용을 확인한 뒤 새 시연 화면을 열어 주세요.</p>
       <button type="button" className="secondary" onClick={() => { window.location.hash = "/staff"; window.location.reload(); }}>새 시연 화면 열기</button></div>}
-    <AppShell route={route} inbox={inbox}>{screen()}</AppShell>
+    <AppShell route={route} inbox={inbox} canvas={canvas}>{screen()}</AppShell>
   </div>;
 }

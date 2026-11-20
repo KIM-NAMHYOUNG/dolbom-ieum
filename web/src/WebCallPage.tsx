@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Bell, BellOff, CalendarClock, ChevronDown, History, RefreshCw, Settings2 } from "lucide-react";
 import { apiErrorMessage, apiErrorStatus, getClients } from "./api";
 import type { SessionView, SupportPlan } from "./api";
-import CheckinPage, { ChatAvatar, PhoneIcon } from "./CheckinPage";
+import CheckinPage from "./CheckinPage";
 import { createWebCall, declineWebCall, endCall, getCall, getClientCalls, markCallMissed, ringWebCall, startCall } from "./phone-api";
 import type { CallDetail, CallRecord, CallStatus } from "./phone-api";
 import { reportLink } from "./route";
 import { playIncomingRingtone } from "./ringtone";
+import { Icon } from "./icons";
 import "./webcall.css";
+import "./secondary.css";
 
 const labels: Record<CallStatus, string> = {
   queued: "예약 대기", ringing: "수신 중", in_progress: "통화 중", completed: "통화 완료",
@@ -33,8 +35,8 @@ function ringAt(call: CallRecord): number {
   return Date.parse(event?.at ?? call.scheduled_for ?? call.created_at);
 }
 
-function IncomingCall({ alias, seconds, action, error, needsRefresh, onAnswer, onDecline, onRefresh }: {
-  alias: string; seconds: number; action: Action | null; error: string | null; needsRefresh: boolean;
+function IncomingCall({ alias, seconds, scheduled, action, error, needsRefresh, onAnswer, onDecline, onRefresh }: {
+  alias: string; seconds: number; scheduled: boolean; action: Action | null; error: string | null; needsRefresh: boolean;
   onAnswer: () => void; onDecline: () => void; onRefresh: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -48,31 +50,19 @@ function IncomingCall({ alias, seconds, action, error, needsRefresh, onAnswer, o
     }
     return () => node?.close();
   }, []);
-  return <dialog ref={dialog} className="webcall-incoming" aria-labelledby="webcall-incoming-title webcall-incoming-status" aria-describedby="webcall-incoming-recipient"
-    onCancel={(event) => event.preventDefault()}>
-    <div className="incoming-layout">
-      <p id="webcall-incoming-status" className="incoming-status" role="status">
-        <span className="incoming-signal" aria-hidden="true"><i /><i /><i /><i /></span>
-        {action === "answer" ? "통화 연결 중" : action === "decline" ? "수신 거절 중" : "안부 전화 수신 중"}
-      </p>
-      <div className="incoming-caller">
-        <div className="incoming-avatar" aria-hidden="true"><ChatAvatar /></div>
-        <h2 id="webcall-incoming-title">돌봄이음</h2>
-        <p id="webcall-incoming-recipient">받는 분 · {alias}</p>
-      </div>
-      <div className="incoming-controls">
-        {error && <p role="alert">{error}</p>}
-        {needsRefresh && <button type="button" className="incoming-refresh" disabled={busy} onClick={onRefresh}>최신 수신 상태 다시 확인</button>}
-        <div className="webcall-receive-actions">
-          <button type="button" className="webcall-decline" disabled={busy || needsRefresh} onClick={onDecline}>
-            <span className="incoming-handset"><PhoneIcon /></span>거절
-          </button>
-          <button ref={answerButton} type="button" className="webcall-answer" disabled={busy || needsRefresh} onClick={onAnswer}>
-            <span className="incoming-handset"><PhoneIcon /></span>받기
-          </button>
-        </div>
-        <p className="incoming-countdown" role="timer" aria-live="off">응답 시간 <strong>{seconds}초</strong> 남음</p>
-      </div>
+  const titleId = "webcall-incoming-title";
+  return <dialog ref={dialog} className="md-ringbox is-ringing" aria-labelledby={titleId} onCancel={event => event.preventDefault()}>
+    <div className="md-rg-top"><span id="webcall-incoming-status"><i aria-hidden="true" />{action === "answer" ? "통화 연결 중" : action === "decline" ? "수신 거절 중" : "웹 안부 전화 수신"}</span>
+      <small>{scheduled ? "예약 수신" : "미리보기"}</small></div>
+    <div className="md-rg-who"><span className="md-rg-phone"><Icon name="phone-in" size={25} /></span>
+      <div><h2 id={titleId}>돌봄이음 안부 전화</h2><p>{alias}의 웹 전화</p></div></div>
+    {error && <p role="alert">{error}</p>}
+    {needsRefresh && <button type="button" className="md-rg-mute" disabled={busy} onClick={onRefresh}>최신 수신 상태 다시 확인</button>}
+    <div className="md-rg-status"><span>응답 대기</span><time>{seconds}초 남음</time></div>
+    <div className="md-rg-track" aria-hidden="true"><i style={{ width: Math.max(0, Math.min(30, seconds)) / 30 * 100 + "%" }} /></div>
+    <div className="md-rg-actions">
+      <button className="md-rg-decline" type="button" disabled={busy || needsRefresh} onClick={onDecline}><Icon name="phone-off" size={17} />거절</button>
+      <button ref={answerButton} className="md-rg-accept" type="button" disabled={busy || needsRefresh} onClick={onAnswer}><Icon name="phone" size={17} />받기</button>
     </div>
   </dialog>;
 }
@@ -92,6 +82,7 @@ export default function WebCallPage({ initialClientId, view }: { initialClientId
   const [busy, setBusy] = useState<Action | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bookingError, setBookingError] = useState("");
+  const [cancelling, setCancelling] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [retry, setRetry] = useState(0);
   const [clock, setClock] = useState(Date.now());
@@ -435,10 +426,88 @@ export default function WebCallPage({ initialClientId, view }: { initialClientId
       onCallClose={() => void closeConversation()} />
   </div>;
 
-  return <main className="webcall-page">
-    <header className="webcall-heading">
-      <h1>웹 안부 전화</h1>
-      <p className="helper">이 화면에서 전화를 받아요. 대화 내용은 글로 보관해요.</p>
+  const incomingDialog = incoming && <IncomingCall alias={alias} seconds={remaining} scheduled={Boolean(incoming.scheduled_for)}
+    action={busy} error={error} needsRefresh={syncNeeded}
+    onAnswer={() => void act("answer", incoming)} onDecline={() => void act("decline", incoming)} onRefresh={() => void act("refresh")} />;
+  if (view === "booking") {
+    const datePart = scheduled.slice(0, 10);
+    const timePart = scheduled.slice(11, 16) || "10:00";
+    const upcoming = openCalls.filter(call => call.status === "queued" || call.status === "ringing" || call.status === "in_progress");
+    return <main className="md-secondary md-sec-schedule">
+      <header className="md-sc-pagehead"><div><p className="md-sc-dateline">{new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric", weekday: "long" }).format(new Date())}</p><h1 ref={bookingHeading} tabIndex={-1}>안부 전화 예약</h1></div></header>
+      <div className="md-sc-layout">
+        <section className="md-sc-paper md-sc-book">
+          <header className="md-sc-section-head"><div><span className="md-sc-section-icon"><Icon name="calendar" size={19} /></span><h2>새 예약</h2></div></header>
+          <form className="md-sc-form" onSubmit={event => { event.preventDefault(); void schedule("schedule"); }} onChange={() => setBookingError("")}>
+            <label htmlFor="webcall-client">대상자</label>
+            <select id="webcall-client" value={clientId} disabled={loadingClients || busy !== null || (enabled && pending !== null)} required
+              onChange={event => { setHistoryReady(false); setLoading(true); setCalls([]); setEnabled(false); setClientId(event.target.value); }}>
+              {!plans.length && <option value="">등록된 대상자가 없습니다</option>}
+              {plans.map(plan => <option key={plan.client.id} value={plan.client.id}>{plan.client.alias.includes("어르신") ? plan.client.alias : `${plan.client.alias} 어르신`}</option>)}
+            </select>
+            <div className="md-sc-dates">
+              <div><label htmlFor="webcall-date">예약 날짜</label>
+                <input type="date" id="webcall-date" min={localDateTime(new Date()).slice(0, 10)} value={datePart} required
+                  onChange={event => setScheduled(`${event.target.value}T${timePart}`)} /></div>
+              <div><label htmlFor="webcall-clock">시각</label>
+                <input type="time" step={60} id="webcall-clock" value={timePart} required
+                  onChange={event => setScheduled(`${datePart}T${event.target.value}`)} /></div>
+            </div>
+            <p className="md-sc-form-hint"><Icon name="clock" size={14} />이 화면을 열어 두면 예약한 시각에 수신 알림이 뜹니다.</p>
+            <div className="md-sc-form-foot">
+              <button className="md-sc-link" type="button" disabled={!clientId || bookingUnavailable || quickCallOccupied} onClick={() => void schedule("test", true)}>
+                <Icon name="phone-in" size={16} />수신 미리보기
+              </button>
+              <button type="submit" className="md-sc-action" disabled={!clientId || bookingUnavailable}>
+                <Icon name="check" size={16} />{busy === "create" ? "예약 중…" : "전화 예약하기"}
+              </button>
+            </div>
+          </form>
+          {bookingError && <p className="md-sc-notice is-error" role="alert">{bookingError}</p>}
+          {notice && <p className="md-sc-notice" role="status">{notice}</p>}
+          {error && <p className="md-sc-notice is-error" role="alert">{error}</p>}
+          <div className="md-sc-form-hint">
+            {enabled ? <span>예약 시각 알림이 켜져 있어요.</span> : <button type="button" className="md-sc-link" disabled={!clientId || busy !== null} onClick={enableWaiting}>예약 시각 알림 켜기</button>}
+            {creationPending && busy !== "create" && <button type="button" className="md-sc-link" disabled={busy !== null || syncNeeded} onClick={() => void schedule(creations.current.get(clientId)?.kind ?? "schedule")}>같은 예약 요청 다시 확인</button>}
+          </div>
+          <details className="webcall-advanced"><summary>음성·알림 설정</summary>
+            <fieldset className="webcall-options" disabled={busy !== null}><legend>받은 뒤 음성 설정</legend>
+              <label><input type="checkbox" checked={autoListen} onChange={event => setAutoListen(event.target.checked)} />받은 뒤 자동으로 듣기</label>
+              <label><input type="checkbox" checked={autoSend} onChange={event => setAutoSend(event.target.checked)} />음성으로 인식한 답변 바로 보내기</label>
+            </fieldset>
+            {notificationPermission === "default" && <button type="button" className="md-sc-link" disabled={notificationBusy} onClick={() => void requestNotifications()}>{notificationBusy ? "알림 권한을 기다리고 있어요" : "브라우저 수신 알림 허용하기"}</button>}
+            {notificationMessage && <p role="status">{notificationMessage}</p>}
+            <p className="helper">전화를 받을 때까지 이 화면을 열어 두세요. 브라우저를 닫으면 예약 알림을 보장할 수 없어요.</p>
+          </details>
+        </section>
+        <section className="md-sc-paper md-sc-agenda">
+          <header className="md-sc-section-head"><div><span className="md-sc-section-icon"><Icon name="clock" size={19} /></span><h2>예약 일정</h2></div><small>{upcoming.length}건</small></header>
+          {loading && <p role="status">예약을 불러오고 있어요.</p>}
+          {!loading && upcoming.length > 0 && <ol className="md-sc-timeline">{upcoming.map(call => <li key={call.id}>
+            <time dateTime={call.scheduled_for ?? call.created_at}>{callTime(call)}</time>
+            <div className="md-sc-booking"><strong>{alias.includes("어르신") ? alias : `${alias} 어르신`}</strong>
+              {call.status !== "in_progress" && <button className="md-sc-cancel" type="button" onClick={() => setCancelling(call.id)} aria-label={alias + " 예약 취소"}>취소</button>}
+            </div>
+            <p className="helper">{labels[call.status]}{enabled ? "" : " · 알림을 받으려면 예약 시각 알림을 켜 주세요."}</p>
+            {call.status === "in_progress" && <div className="md-sc-confirm"><button type="button" disabled={busy !== null || syncNeeded} onClick={() => { enableWaiting(); void act("resume", call); }}>이어서 통화</button>
+              <button type="button" disabled={busy !== null || syncNeeded} onClick={() => void act("close", call)}>통화 종료</button></div>}
+            {cancelling === call.id && <div className="md-sc-confirm"><p>이 예약을 취소할까요?</p><div>
+              <button type="button" onClick={() => setCancelling(null)}>유지</button>
+              <button type="button" disabled={busy !== null || syncNeeded} onClick={() => { setCancelling(null); void act("cancel", call); }}>예약 취소</button>
+            </div></div>}
+          </li>)}</ol>}
+          {!loading && upcoming.length === 0 && <div className="md-sc-agenda-empty"><Icon name="calendar" size={24} /><strong>예정된 전화가 없습니다</strong></div>}
+          {calls.length > 0 && <p className="helper"><a href="#/calls">최근 통화는 통화·면담에서 확인합니다.</a></p>}
+        </section>
+      </div>
+      {incomingDialog}
+    </main>;
+  }
+
+  return <main className="webcall-page md-secondary md-call-lobby">
+    <header className="md-sc-pagehead">
+      <div><p className="md-sc-dateline">웹 안부 전화</p><h1>전화 받기</h1></div>
+      <a className="md-sc-action" href="#/call?view=booking">전화 일정</a>
     </header>
     {notice && <p className="webcall-notice" role="status">{notice}</p>}
     <div className="webcall-panels">
@@ -540,7 +609,6 @@ export default function WebCallPage({ initialClientId, view }: { initialClientId
       </section>
     </>}
     </div>
-    {incoming && <IncomingCall alias={alias} seconds={remaining} action={busy} error={error} needsRefresh={syncNeeded}
-      onAnswer={() => void act("answer", incoming)} onDecline={() => void act("decline", incoming)} onRefresh={() => void act("refresh")} />}
+    {incomingDialog}
   </main>;
 }

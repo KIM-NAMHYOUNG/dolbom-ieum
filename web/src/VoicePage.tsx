@@ -173,16 +173,18 @@ export default function VoicePage() {
           <button type="button" className="btn ghost" aria-pressed={help} onClick={() => setHelp(value => !value)}>시간 안내</button>
         </header>
         {help && <p className="voice-help">인식·음성 생성은 서버 처리 시간입니다. 전체 시간에는 녹음과 재생도 포함됩니다.</p>}
-        <div className={"wave" + (recording ? " is-live" : "")} aria-hidden="true">
-          {bars.map((size, index) => <i key={index} style={{ height: `${Math.round(10 + size * 54)}px` }} />)}
-        </div>
-        <p className="voice-live" role={state.kind === "error" ? "alert" : "status"} aria-live="polite">{live}</p>
-        <div className="voice-dock">
-          <button type="button" className={"voice-mic" + (recording ? " is-live" : "")} disabled={view.disabled} aria-label={view.label} onClick={() => void tap()}>
-            <Icon name={recording ? "phone-off" : "mic"} size={28} />
-          </button>
-          {recording && <time>{clock(elapsed)}</time>}
-          <p>{view.message}</p>
+        <div className="voice-center">
+          <div className={"wave" + (recording ? " is-live" : "")} aria-hidden="true">
+            {bars.map((size, index) => <i key={index} style={{ height: `${Math.round(10 + size * 54)}px` }} />)}
+          </div>
+          <p className="voice-live" role={state.kind === "error" ? "alert" : "status"} aria-live="polite">{live}</p>
+          <div className="voice-action">
+            <button type="button" className={"voice-mic" + (recording ? " is-live" : "")} disabled={view.disabled} aria-label={view.label} onClick={() => void tap()}>
+              <Icon name={recording ? "phone-off" : "mic"} size={28} />
+            </button>
+            {recording && <time className="voice-elapsed">{clock(elapsed)}</time>}
+          </div>
+          <p className="voice-caption">{view.message}</p>
         </div>
         <audio ref={audioRef} controls hidden={state.kind !== "speaking"} aria-label="말씀 다시 듣기" />
       </section>

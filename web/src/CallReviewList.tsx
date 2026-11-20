@@ -8,7 +8,6 @@ import { Icon } from "./icons";
 import { getCallHistory, type CallHistoryRow } from "./phone-api";
 import { getInterviewReview } from "./session-review-api";
 import type { InterviewReview } from "./session-review-api";
-import "./desk.css";
 
 type Data = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; rows: CallHistoryRow[] };
 
@@ -64,6 +63,10 @@ function byNewest(a: CallHistoryRow, b: CallHistoryRow) {
   return (b.occurred_at ?? "").localeCompare(a.occurred_at ?? "") || rowKey(b).localeCompare(rowKey(a));
 }
 
+const pastels = ["#E8F3FF", "#E8F8F0", "#FFF4E0", "#F3EEFF", "#FFE8EE", "#E7F6F4"];
+function pastel(name: string) {
+  return pastels[[...name].reduce((sum, char) => sum + char.charCodeAt(0), 0) % pastels.length];
+}
 function Status({ row }: { row: CallHistoryRow }) {
   const status = queueStatus(row);
   return <span className={"md-state" + (status.tone ? " md-state-" + status.tone : "")}><i aria-hidden="true" />{status.text}</span>;
@@ -191,85 +194,86 @@ export default function CallReviewList({
     : "#/call?view=booking";
   const channel = selected ? channelLabels[selected.channel] : review?.channel === "web" ? "웹 안부 전화" : review?.channel === "demo" ? "모의 통화" : "안부 면담";
 
-  return <main className={"md-main" + (showDetail ? " md-detail-open" : "")}>
-    <div className="md-mast">
-      <div>
-        <div className="md-breadcrumb"><span>담당자 업무</span><Icon name="chevron-right" size={12} /><span>{recordsOnly ? "면담 기록" : "통화·면담"}</span></div>
-        <h1>{title}</h1>
-      </div>
-      <a className="md-ring-trigger" href={previewHref}><Icon name="phone-in" size={17} /><span>수신 미리보기</span></a>
-    </div>
-    <div className="md-desk-frame">
-      <section className="md-queue" aria-label="통화 선택">
-        <header className="md-queue-head">
-          <div className="md-block-title"><Icon name="inbox" size={18} /><h2>통화 목록</h2><span className="md-tally">{rows.length}</span></div>
-          <label className="md-search"><Icon name="search" size={16} />
-            <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="이름 또는 통화일 검색" aria-label="통화 검색" />
-          </label>
-          <div className="md-queue-tabs" role="group" aria-label="통화 필터">
-            {([["all", "전체"], ["pending", "검토 대기"], ["approved", "승인"]] as const).map(([key, label]) =>
-              <button key={key} type="button" aria-pressed={range === key} onClick={() => applyRange(key)}>{label}</button>)}
-          </div>
-          {clientId && <p className="md-filter-note"><a href={listHash(kind, null, range)}>전체 대상자 보기</a></p>}
-        </header>
-        <div className="md-queue-body">
-          {data.kind === "loading" && <p className="md-empty-queue" role="status">기록을 불러오고 있어요.</p>}
-          {data.kind === "error" && <div className="md-empty-queue" role="alert"><p>{data.message}</p><button type="button" onClick={() => setRetry(value => value + 1)}>다시 불러오기</button></div>}
-          {data.kind === "ready" && dates.map(date => <div className="md-date-group" key={date || "undated"}>
-            <h3>{date ? dayHeading.format(new Date(date + "T12:00:00+09:00")) : "시각 미기록"}</h3>
-            {visible.filter(row => dayKey(row.occurred_at) === date).map(row => {
-              const on = selected ? rowKey(row) === rowKey(selected) : row.session_id === sessionId;
-              return <button key={rowKey(row)} type="button" className="md-call-row" aria-pressed={on} onClick={() => choose(row)}>
-                <span className="md-row-top"><strong>{row.alias.includes("어르신") ? row.alias : <>{row.alias} <small>어르신</small></>}</strong><time>{clock(row.occurred_at)}</time></span>
-                <span className="md-row-bottom"><span>{channelLabels[row.channel]}</span><Status row={row} /></span>
-              </button>;
-            })}
-          </div>)}
-          {data.kind === "ready" && visible.length === 0 && <div className="md-empty-queue">
-            <Icon name="search" />
-            <p>{needle ? "일치하는 통화가 없습니다." : range === "pending" ? "검토 대기 중인 통화가 없습니다." : range === "approved" ? "승인한 통화가 없습니다." : recordsOnly ? "아직 종료된 면담 기록이 없습니다." : "아직 통화 기록이 없습니다."}</p>
-            {(needle || range !== "all") && <button type="button" onClick={() => { setQuery(""); applyRange("all"); }}>전체 통화 보기</button>}
-          </div>}
+  const alias = selected?.alias ?? review?.alias ?? "어르신";
+  const highlight = review?.session_id === activeId ? review.rows.map(row => row.summary).filter(Boolean).slice(0, 2) : [];
+  return <main className={"inbox" + (showDetail ? " is-detail" : "")}>
+    <section className="q" aria-label="통화 선택">
+      <header>
+        <div className="q-title"><h2>{recordsOnly ? "면담 기록" : "통화 목록"}</h2><em>{rows.length}</em></div>
+        <label className="search"><Icon name="search" size={16} />
+          <input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder="이름 또는 통화일 검색" aria-label="통화 검색" />
+        </label>
+        <div className="seg" role="group" aria-label="통화 필터">
+          {([["all", "전체"], ["pending", "검토 대기"], ["approved", "승인"]] as const).map(([key, label]) =>
+            <button key={key} type="button" aria-pressed={range === key} onClick={() => applyRange(key)}>{label}</button>)}
         </div>
-      </section>
-      <div className="md-paper-column">
-        {activeId && review?.session_id === activeId && <DeskReview review={review}
-          listStatus={selected?.review_status ?? (review.status === "approved" ? "approved" : null)}
-          channelLabel={channel} onBack={goList} onSaved={saved} />}
-        {activeId && !review && !reviewError && <p className="md-column-note" role="status">면담 기록을 불러오고 있습니다.</p>}
-        {activeId && reviewError && <div className="md-column-note" role="alert"><p>{reviewError}</p><button type="button" onClick={() => setReviewRetry(value => value + 1)}>다시 불러오기</button></div>}
-        {!activeId && selected && <div className="md-column-note"><button className="md-review-back" type="button" onClick={goList}><Icon name="arrow-left" size={16} />통화 목록</button><p>이 통화에는 연결된 면담이 없습니다.</p></div>}
-        {!activeId && !selected && !mobile && <p className="md-column-note">왼쪽 목록에서 통화를 선택해 주세요.</p>}
-      </div>
-      {(selected || review) && <aside className="md-notebook" aria-label={(selected?.alias ?? review?.alias ?? "어르신") + "의 연락 수첩"}>
-        <header className="md-notebook-title"><Icon name="book" size={19} /><h2>연락 수첩</h2></header>
-        <div className="md-profile">
-          <span className="md-monogram" aria-hidden="true">{(selected?.alias ?? review?.alias ?? "어").trim().slice(0, 1)}</span>
-          <div><strong>{elderName(selected?.alias ?? review?.alias ?? "어르신")}</strong><span>통화 {clientRows.length}건 기록</span></div>
-        </div>
-        <section className="md-rail-section">
-          <h3><Icon name="history" size={16} />최근 연락</h3>
-          {recent.length === 0 && <p>기록된 연락이 없습니다.</p>}
-          <ol className="md-chronology">{recent.map(row => <li key={rowKey(row)} data-active={selected ? rowKey(row) === rowKey(selected) : undefined}>
-            <button type="button" onClick={() => choose(row)} aria-current={selected && rowKey(row) === rowKey(selected) ? "true" : undefined}>
-              <time>{row.occurred_at ? `${monthDay.format(new Date(row.occurred_at))} · ${clock(row.occurred_at)}` : "시각 미기록"}</time>
-              <span>{channelLabels[row.channel]}</span>
+        {clientId && <p className="note"><a href={listHash(kind, null, range)}>전체 대상자 보기</a></p>}
+      </header>
+      <div className="q-body">
+        {data.kind === "loading" && <p className="note" role="status">기록을 불러오고 있어요.</p>}
+        {data.kind === "error" && <div className="note" role="alert"><p>{data.message}</p><button type="button" onClick={() => setRetry(value => value + 1)}>다시 불러오기</button></div>}
+        {data.kind === "ready" && dates.map(date => <div key={date || "undated"}>
+          <h3>{date ? dayHeading.format(new Date(date + "T12:00:00+09:00")) : "시각 미기록"}</h3>
+          {visible.filter(row => dayKey(row.occurred_at) === date).map(row => {
+            const on = selected ? rowKey(row) === rowKey(selected) : row.session_id === sessionId;
+            const preview = on && highlight[0] ? highlight[0] : channelLabels[row.channel];
+              return <button key={rowKey(row)} type="button" className="q-row" aria-pressed={on} onClick={() => choose(row)}>
+              <i style={{ background: pastel(row.alias) }} aria-hidden="true">{row.alias.trim().slice(0, 1)}</i>
+              <strong>{elderName(row.alias)}</strong>
+              <time>{clock(row.occurred_at)}</time>
+              <small>{preview}</small>
               <Status row={row} />
-            </button>
-          </li>)}</ol>
-        </section>
-        <section className="md-rail-section md-next">
-          <h3><Icon name="calendar" size={16} />다음 안부 전화</h3>
-          {nextCall?.occurred_at ? <div className="md-next-date">
-            <span className="md-date-leaf">
-              <small>{Number(dayKey(nextCall.occurred_at).slice(5, 7))}월</small>
-              <b>{Number(dayKey(nextCall.occurred_at).slice(8, 10))}</b>
-            </span>
-            <div><strong>{weekdayFormat.format(new Date(nextCall.occurred_at))} {clock(nextCall.occurred_at)}</strong><p>{channelLabels[nextCall.channel]}</p></div>
-          </div> : <p>예정된 전화가 없습니다.</p>}
-          <a className="md-rail-action" href={bookingHref}>{nextCall ? "예약 일정 보기" : "전화 예약하기"}<Icon name="arrow-up-right" size={14} /></a>
-        </section>
-      </aside>}
+            </button>;
+          })}
+        </div>)}
+        {data.kind === "ready" && visible.length === 0 && <div className="note">
+          <p>{needle ? "일치하는 통화가 없습니다." : range === "pending" ? "검토 대기 중인 통화가 없습니다." : range === "approved" ? "승인한 통화가 없습니다." : recordsOnly ? "아직 종료된 면담 기록이 없습니다." : "아직 통화 기록이 없습니다."}</p>
+          {(needle || range !== "all") && <button type="button" onClick={() => { setQuery(""); applyRange("all"); }}>전체 통화 보기</button>}
+        </div>}
+      </div>
+    </section>
+    <div className="work">
+      <button className="back" type="button" onClick={goList}><Icon name="arrow-left" size={16} />통화 목록</button>
+      {activeId && review?.session_id === activeId && <DeskReview review={review}
+        listStatus={selected?.review_status ?? (review.status === "approved" ? "approved" : null)}
+        channelLabel={channel} onBack={goList} onSaved={saved} />}
+      {activeId && !review && !reviewError && <p className="note" role="status">면담 기록을 불러오고 있습니다.</p>}
+      {activeId && reviewError && <div className="note" role="alert"><p>{reviewError}</p><button type="button" onClick={() => setReviewRetry(value => value + 1)}>다시 불러오기</button></div>}
+      {!activeId && selected && <p className="note">이 통화에는 연결된 면담이 없습니다.</p>}
+      {!activeId && !selected && !mobile && <p className="note">왼쪽 목록에서 통화를 선택해 주세요.</p>}
     </div>
+    {(selected || review) && <aside className="rail" aria-label={alias + "의 연락 수첩"}>
+      <div className="who">
+        <i style={{ background: pastel(alias) }} aria-hidden="true">{alias.trim().slice(0, 1)}</i>
+        <strong>{elderName(alias)}</strong>
+        <span>통화 {clientRows.length}건</span>
+      </div>
+      <section className="summary-card">
+        <h3><Icon name="activity" size={15} />면담 핵심 요약</h3>
+        {highlight.length > 0 ? <ul>{highlight.map(line => <li key={line}>{line}</li>)}</ul> : <p>요약을 불러오면 여기에 핵심만 모읍니다.</p>}
+        {selected && <Status row={selected} />}
+      </section>
+      <dl className="facts">
+        <div><dt>채널</dt><dd>{channel}</dd></div>
+        <div><dt>최근 시각</dt><dd>{selected?.occurred_at ? new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(selected.occurred_at)) : "—"}</dd></div>
+      </dl>
+      <section className="next-card">
+        <h3>다음 안부 전화</h3>
+        {nextCall?.occurred_at ? <p><b>{weekdayFormat.format(new Date(nextCall.occurred_at))} {clock(nextCall.occurred_at)}</b><span>{channelLabels[nextCall.channel]}</span></p> : <p>예정된 전화가 없습니다.</p>}
+        <a href={bookingHref}>{nextCall ? "예약 일정 보기" : "전화 예약하기"} <Icon name="arrow-up-right" size={14} /></a>
+      </section>
+      <section>
+        <h3>최근 연락</h3>
+        {recent.length === 0 && <p className="note">기록된 연락이 없습니다.</p>}
+        <ul className="recent">{recent.map(row => <li key={rowKey(row)}>
+          <button type="button" onClick={() => choose(row)} aria-current={selected && rowKey(row) === rowKey(selected) ? "true" : undefined}>
+            <time>{row.occurred_at ? `${monthDay.format(new Date(row.occurred_at))} · ${clock(row.occurred_at)}` : "시각 미기록"}</time>
+            <span>{channelLabels[row.channel]}</span>
+            <Status row={row} />
+          </button>
+        </li>)}</ul>
+      </section>
+      <a className="preview" href={previewHref}>수신 미리보기</a>
+    </aside>}
   </main>;
 }

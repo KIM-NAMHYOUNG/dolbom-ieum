@@ -51,20 +51,40 @@ function IncomingCall({ alias, seconds, scheduled, action, error, needsRefresh, 
     return () => node?.close();
   }, []);
   const titleId = "webcall-incoming-title";
-  return <dialog ref={dialog} className="md-ringbox is-ringing" aria-labelledby={titleId} onCancel={event => event.preventDefault()}>
-    <div className="md-rg-top"><span id="webcall-incoming-status"><i aria-hidden="true" />{action === "answer" ? "통화 연결 중" : action === "decline" ? "수신 거절 중" : "웹 안부 전화 수신"}</span>
-      <small>{scheduled ? "예약 수신" : "미리보기"}</small></div>
-    <div className="md-rg-who"><span className="md-rg-phone"><Icon name="phone-in" size={25} /></span>
-      <div><h2 id={titleId}>돌봄이음 안부 전화</h2><p>{alias}의 웹 전화</p></div></div>
+  const initial = alias.trim().slice(0, 1) || "어";
+  return <dialog ref={dialog} className="incoming-card" aria-labelledby={titleId} onCancel={event => event.preventDefault()}>
+    <div className="incoming-top"><span><i aria-hidden="true" />{action === "answer" ? "통화 연결 중" : action === "decline" ? "수신 거절 중" : "웹 안부 전화 수신"}</span>
+      <b className="ring" aria-hidden="true">{seconds}</b></div>
+    <div className="incoming-who"><i aria-hidden="true">{initial}</i>
+      <div><h2 id={titleId}>{alias.includes("어르신") ? alias : `${alias} 어르신`}</h2><p>{scheduled ? "예약된 웹 안부 전화" : "수신 미리보기"}</p></div></div>
+    <dl>
+      <div><dt>채널</dt><dd>웹 안부 전화</dd></div>
+      <div><dt>응답 대기</dt><dd>{seconds}초</dd></div>
+    </dl>
     {error && <p role="alert">{error}</p>}
-    {needsRefresh && <button type="button" className="md-rg-mute" disabled={busy} onClick={onRefresh}>최신 수신 상태 다시 확인</button>}
-    <div className="md-rg-status"><span>응답 대기</span><time>{seconds}초 남음</time></div>
-    <div className="md-rg-track" aria-hidden="true"><i style={{ width: Math.max(0, Math.min(30, seconds)) / 30 * 100 + "%" }} /></div>
-    <div className="md-rg-actions">
-      <button className="md-rg-decline" type="button" disabled={busy || needsRefresh} onClick={onDecline}><Icon name="phone-off" size={17} />거절</button>
-      <button ref={answerButton} className="md-rg-accept" type="button" disabled={busy || needsRefresh} onClick={onAnswer}><Icon name="phone" size={17} />받기</button>
+    {needsRefresh && <button type="button" className="btn ghost" disabled={busy} onClick={onRefresh}>최신 수신 상태 다시 확인</button>}
+    <div className="incoming-actions">
+      <button className="btn ghost" type="button" disabled={busy || needsRefresh} onClick={onDecline}>거절</button>
+      <button ref={answerButton} className="btn accept" type="button" disabled={busy || needsRefresh} onClick={onAnswer}>받기</button>
     </div>
   </dialog>;
+}
+
+function CallDock({ onEnd, busy }: { onEnd: () => void; busy: boolean }) {
+  const [since] = useState(() => Date.now());
+  const [now, setNow] = useState(Date.now());
+  const [muted, setMuted] = useState(false);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(timer);
+  }, []);
+  const elapsed = Math.max(0, Math.floor((now - since) / 1000));
+  const label = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`;
+  return <div className="call-dock">
+    <time>{label}</time>
+    <button type="button" aria-pressed={muted} onClick={() => setMuted(value => !value)}>{muted ? "음소거 해제" : "음소거"}</button>
+    <button type="button" className="end" disabled={busy} onClick={onEnd}>통화 종료</button>
+  </div>;
 }
 
 export default function WebCallPage({ initialClientId, view }: { initialClientId?: string; view?: "booking" }) {
@@ -424,6 +444,7 @@ export default function WebCallPage({ initialClientId, view }: { initialClientId
     <CheckinPage key={activeSession.sessionId} initialClientId={clientId} initialSessionId={activeSession.sessionId} callMode
       callAutoListen={activeSession.autoListen} callAutoSend={activeSession.autoSend} onSessionUpdate={onSessionUpdate}
       onCallClose={() => void closeConversation()} />
+    <CallDock busy={busy !== null} onEnd={() => void closeConversation()} />
   </div>;
 
   const incomingDialog = incoming && <IncomingCall alias={alias} seconds={remaining} scheduled={Boolean(incoming.scheduled_for)}
@@ -433,7 +454,7 @@ export default function WebCallPage({ initialClientId, view }: { initialClientId
     const datePart = scheduled.slice(0, 10);
     const timePart = scheduled.slice(11, 16) || "10:00";
     const upcoming = openCalls.filter(call => call.status === "queued" || call.status === "ringing" || call.status === "in_progress");
-    return <main className="md-secondary md-sec-schedule">
+    return <main className="md-secondary md-sec-schedule schedule-page">
       <header className="md-sc-pagehead"><div><p className="md-sc-dateline">{new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric", weekday: "long" }).format(new Date())}</p><h1 ref={bookingHeading} tabIndex={-1}>안부 전화 예약</h1></div></header>
       <div className="md-sc-layout">
         <section className="md-sc-paper md-sc-book">

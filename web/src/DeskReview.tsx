@@ -6,7 +6,6 @@ import { Icon } from "./icons";
 import { reportLink } from "./route";
 import { getInterviewReview, writeInterviewReview } from "./session-review-api";
 import type { InterviewReview, InterviewReviewRow } from "./session-review-api";
-import "./desk-review.css";
 
 type Notice = { error: boolean; text: string; conflict?: boolean };
 type Speech = { kind: "question" | "answer"; turn: Turn };
@@ -30,9 +29,9 @@ function speechFor(row: InterviewReviewRow): Speech[] {
   return lines;
 }
 
-function SpeechLines({ lines, review }: { lines: Speech[]; review: InterviewReview }) {
-  return <div className="md-r-speech">{lines.map(line => <div className={"md-r-turn " + line.kind} key={line.turn.index + line.kind}>
-    <div className="md-r-byline">
+function SpeechLines({ lines, review, bubbles = false }: { lines: Speech[]; review: InterviewReview; bubbles?: boolean }) {
+  return <div className={bubbles ? "bubbles" : "quotes"}>{lines.map(line => <div className={"turn " + line.kind} key={line.turn.index + line.kind}>
+    <div className="by">
       <b>{line.kind === "question" ? "돌봄이음" : review.alias}</b>
       <time dateTime={line.turn.at ?? undefined}>{utteranceStamp(line.turn.at, review.started_at, line.turn.index)}</time>
     </div>
@@ -132,38 +131,43 @@ export default function DeskReview({
     }
   }
 
-  return <article className="md-review" aria-label={review.alias + " 면담 기록"}>
-    <button className="md-review-back" type="button" onClick={onBack}><Icon name="arrow-left" size={16} />통화 목록</button>
-    <header className="md-r-heading">
-      <div className="md-r-docline">
-        <span><Icon name="file" size={15} />면담 기록</span>
-        <span className={"md-r-status " + status.tone}>{status.tone === "approved" && <Icon name="check" size={12} />} {status.text}</span>
+  const actions = writable && (confirm ? <div className="confirm" role="group" aria-label="승인 확인">
+    <p>승인한 기록은 읽기 전용으로 보관됩니다.</p>
+    <button className="btn ghost" type="button" onClick={() => setConfirm(false)} autoFocus disabled={busy}>취소</button>
+    <button className="btn primary" type="button" disabled={busy} onClick={() => void persist(true)}><Icon name="check" size={15} />승인 확정</button>
+  </div> : <>
+    <button className="btn ghost" type="button" disabled={busy || invalid} onClick={() => void persist(false)}>초안 저장</button>
+    <button className="btn primary" type="button" disabled={busy || invalid} onClick={() => { setEditor(null); setNotice(null); setConfirm(true); }}>
+      <Icon name="check" size={15} />검토 후 승인
+    </button>
+  </>);
+  return <article className="sheet" aria-label={review.alias + " 면담 기록"}>
+    <header className="sheet-head">
+      <i aria-hidden="true">{review.alias.trim().slice(0, 1)}</i>
+      <div>
+        <h2>{review.alias.includes("어르신") ? review.alias : `${review.alias} 어르신`}</h2>
+        <p>{whenLabel(review.started_at)} · {channelLabel}</p>
       </div>
-      <h2>{review.alias.includes("어르신") ? review.alias : <>{review.alias} <span>어르신</span></>}</h2>
-      <p className="md-r-meta">
-        <span><Icon name="calendar" size={14} />{whenLabel(review.started_at)}</span>
-        <i aria-hidden="true" />
-        <span><Icon name={channelLabel.includes("글") ? "message" : "phone"} size={14} />{channelLabel}</span>
-      </p>
+      <span className={"badge is-" + (status.tone === "approved" ? "ok" : status.tone === "pending" ? "wait" : status.tone === "draft" ? "draft" : "text")}>{status.text}</span>
+      <div className="sheet-actions">{actions}</div>
     </header>
-    <div className="md-r-tabs" role="group" aria-label="면담 보기 방식">
+    <div className="tabs" role="group" aria-label="면담 보기 방식">
       <button type="button" aria-pressed={tab === "check"} onClick={() => setTab("check")}>면담 체크리스트 <span>{review.rows.length}</span></button>
       <button type="button" aria-pressed={tab === "speech"} onClick={() => setTab("speech")}>전체 발화 <span>{lines.length}</span></button>
     </div>
-    {tab === "check" ? <section className="md-r-sheet" aria-label="면담 체크리스트">
-      {review.rows.length > 0 ? <>
-        <div className="md-r-tablehead" aria-hidden="true"><span>확인 항목</span><span>면담 요약</span><span>근거</span></div>
-        {review.rows.map(row => {
+    <div className="sheet-body">
+      {tab === "check" ? <section aria-label="면담 체크리스트">
+        {review.rows.length > 0 ? review.rows.map(row => {
           const evidence = speechFor(row);
           const opened = expanded === row.id && evidence.length > 0;
           const editing = editor?.rowId === row.id;
-          const panelId = "md-evidence-" + review.session_id + "-" + row.id;
+          const panelId = "evidence-" + review.session_id + "-" + row.id;
           const summary = summaryOf(row);
-          return <div className={"md-r-entry" + (opened ? " opened" : "")} key={row.id}>
-            <div className="md-r-row">
+          return <div className={"check" + (opened ? " open" : "")} key={row.id}>
+            <div className="check-row">
               <h3>{row.label}</h3>
-              <div className="md-r-summary">
-                {editing ? <div className="md-r-editfield">
+              <div className="summary">
+                {editing ? <div className="edit">
                   <textarea autoFocus rows={2} aria-label={row.label + " 요약 수정"} value={editor.text} maxLength={1000} disabled={mutating}
                     onChange={event => setEditor({ ...editor, text: event.target.value })} />
                   <div>
@@ -181,52 +185,43 @@ export default function DeskReview({
                   </div>
                 </div> : <>
                   <span>{summary || "확인 필요"}</span>
-                  {writable && row.editable && <button type="button" className="md-r-pencil" disabled={editor !== null || mutating}
+                  {writable && row.editable && <button type="button" className="pencil" disabled={editor !== null || mutating}
                     aria-label={row.label + " 요약 수정"} title="요약 수정"
                     onClick={() => { setEditor({ rowId: row.id, text: summary }); setNotice(null); }}>
-                    <Icon name="edit" size={13} />
+                    <Icon name="edit" size={14} />
                   </button>}
                 </>}
               </div>
-              {evidence.length > 0 ? <button className="md-r-source" type="button" aria-label={row.label + " 근거 발화"}
+              {evidence.length > 0 ? <button className="source" type="button" aria-label={row.label + " 근거 발화"}
                 aria-expanded={opened} aria-controls={opened ? panelId : undefined}
-                onClick={() => setExpanded(opened ? null : row.id)}>발화<Icon name="chevron-down" size={13} /></button>
-                : <span className="md-r-none">없음</span>}
+                onClick={() => setExpanded(opened ? null : row.id)}>발화 <Icon name="chevron-down" size={14} /></button>
+                : <span className="none">없음</span>}
             </div>
-            {opened && <div className="md-r-evidence" id={panelId} role="region" aria-label={row.label + " 근거 원문"}>
-              <div className="md-r-quote-title"><Icon name="quote" size={14} /><span>근거 발화</span></div>
+            {opened && <div className="evidence" id={panelId} role="region" aria-label={row.label + " 근거 원문"}>
+              <strong>근거 발화</strong>
               <SpeechLines lines={evidence} review={review} />
-              {!row.answer && <p className="md-r-muted">이 질문에 연결된 답변이 없습니다.</p>}
+              {!row.answer && <p className="muted">이 질문에 연결된 답변이 없습니다.</p>}
             </div>}
           </div>;
-        })}
-      </> : <p className="md-r-blank">{review.session_state === "no_answer" ? "연결되지 않은 통화입니다. 검토할 면담 항목이 없습니다." : "이 통화에 연결된 면담 항목이 없습니다."}</p>}
-    </section> : <section className="md-r-transcript" aria-label="전체 발화">
-      {lines.length ? <SpeechLines lines={lines} review={review} /> : <p className="md-r-blank">저장된 발화가 없습니다.</p>}
-    </section>}
-    {review.session_state !== "no_answer" && <div className="md-r-note">
-      <label htmlFor={"md-note-" + review.session_id}>담당자 메모</label>
-      <textarea id={"md-note-" + review.session_id} rows={2} value={note} readOnly={!writable} disabled={mutating} maxLength={4000}
-        placeholder={writable ? "다음 통화에서 확인할 내용을 남겨 주세요." : "작성된 메모가 없습니다."}
-        onChange={event => { setNote(event.target.value); setNotice(null); }} />
-    </div>}
-    {!writable && review.read_only_reason && <p className="md-r-muted">{review.read_only_reason}</p>}
-    <footer className="md-r-footer">
-      <span className="md-r-feedback" role={notice?.error ? "alert" : "status"}>{notice?.text || (dirty ? "저장할 변경 사항이 있어요" : "")}</span>
-      {writable && (confirm ? <div className="md-r-confirm" role="group" aria-label="승인 확인">
-        <p>승인한 기록은 읽기 전용으로 보관됩니다.</p>
-        <div>
-          <button className="md-r-quiet" type="button" onClick={() => setConfirm(false)} autoFocus disabled={busy}>취소</button>
-          <button className="md-r-primary" type="button" disabled={busy} onClick={() => void persist(true)}><Icon name="check" size={15} />승인 확정</button>
-        </div>
-      </div> : <div className="md-r-buttons">
-        <button className="md-r-quiet" type="button" disabled={busy || invalid} onClick={() => void persist(false)}>초안 저장</button>
-        <button className="md-r-primary" type="button" disabled={busy || invalid} onClick={() => { setEditor(null); setNotice(null); setConfirm(true); }}>
-          <Icon name="check" size={15} />검토 후 승인
-        </button>
-      </div>)}
-      {notice?.conflict && <button className="md-r-quiet" type="button" disabled={busy} onClick={() => void reload()}>최신 기록 열기</button>}
-      <a className="md-r-report" href={reportLink(review.session_id)}>원본 면담 결과지</a>
+        }) : <p className="muted">{review.session_state === "no_answer" ? "연결되지 않은 통화입니다. 검토할 면담 항목이 없습니다." : "이 통화에 연결된 면담 항목이 없습니다."}</p>}
+      </section> : <section aria-label="전체 발화">
+        {lines.length ? <SpeechLines lines={lines} review={review} bubbles /> : <p className="muted">저장된 발화가 없습니다.</p>}
+      </section>}
+    </div>
+    <footer className="composer">
+      {review.session_state !== "no_answer" && <label>
+        담당자 메모
+        <textarea id={"note-" + review.session_id} rows={2} value={note} readOnly={!writable} disabled={mutating} maxLength={4000}
+          placeholder={writable ? "다음 통화에서 확인할 내용을 남겨 주세요." : "작성된 메모가 없습니다."}
+          onChange={event => { setNote(event.target.value); setNotice(null); }} />
+      </label>}
+      <div className="composer-bar">
+        <span role={notice?.error ? "alert" : "status"}>{notice?.text || (dirty ? "저장할 변경 사항이 있어요" : review.read_only_reason ?? "")}</span>
+        {actions}
+        {notice?.conflict && <button className="btn ghost" type="button" disabled={busy} onClick={() => void reload()}>최신 기록 열기</button>}
+        <a href={reportLink(review.session_id)}>원본 면담 결과지</a>
+      </div>
     </footer>
+    <button className="sr-back" type="button" onClick={onBack}>통화 목록</button>
   </article>;
 }

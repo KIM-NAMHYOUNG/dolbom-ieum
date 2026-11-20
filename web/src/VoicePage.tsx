@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Icon } from "./icons";
 import { errorMessage, playSpeech, startRecording, synthesize, transcribe } from "./voice";
 import type { Recording } from "./voice";
 
@@ -126,7 +127,8 @@ export default function VoicePage() {
             disabled={view.disabled}
             onClick={() => void tap()}
           >
-            {view.label}
+            <Icon name="mic" size={32} />
+            <span className="sr-only">{view.label}</span>
           </button>
         </div>
         <p role={state.kind === "error" ? "alert" : "status"} aria-live="polite" className="voice-hint">

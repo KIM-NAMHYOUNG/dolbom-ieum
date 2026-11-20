@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarClock, MessageSquare, Mic, Phone } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { listWhen, needsReview } from "./callInbox";
 import { getCallHistory, type CallHistoryRow } from "./phone-api";
 import "./care-home.css";
@@ -17,18 +17,10 @@ function seoulDay(value: string | Date) {
   }).format(value instanceof Date ? value : new Date(value));
 }
 
-const tiles = [
-  { href: "#/call", label: "전화 받기", hint: "지금 안부를 받아요", tone: "coral", Icon: Phone },
-  { href: "#/call?view=booking", label: "예약", hint: "받을 시간을 정해요", tone: "amber", Icon: CalendarClock },
-  { href: "#/checkin", label: "글 대화", hint: "글로 안부를 나눠요", tone: "teal", Icon: MessageSquare },
-  { href: "#/voice", label: "음성 시험", hint: "마이크를 확인해요", tone: "plum", Icon: Mic },
-];
+const upcomingStates = new Set(["scheduled", "queued", "ringing"]);
 
 export function CareHome() {
   const [rows, setRows] = useState<CallHistoryRow[] | null>(null);
-  const todayLabel = new Intl.DateTimeFormat("ko-KR", {
-    timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "long",
-  }).format(new Date());
   useEffect(() => {
     const controller = new AbortController();
     getCallHistory(controller.signal).then(list => {
@@ -39,49 +31,58 @@ export function CareHome() {
   const today = seoulDay(new Date());
   const pending = rows?.filter(needsReview).length;
   const todayCount = rows?.filter(row => row.occurred_at && seoulDay(row.occurred_at) === today).length;
-  const recent = rows?.slice(0, 8) ?? [];
+  const upcoming = rows?.filter(row => upcomingStates.has(row.state)).slice(0, 5) ?? [];
+  const recent = rows?.filter(row => !upcomingStates.has(row.state)).slice(0, 6) ?? [];
+  const headline = pending == null ? "통화를 확인하고 있어요" : pending > 0 ? `검토할 통화가 ${pending}건 있어요` : "검토할 통화가 없어요";
 
   return (
     <main className="care-home" aria-labelledby="care-home-title">
-      <section className="care-hero">
-        <p>{todayLabel}</p>
-        <h1 id="care-home-title">오늘도 안부 전해요</h1>
-        <a className="care-cta" href="#/call"><Phone size={20} aria-hidden="true" />전화 받기</a>
-        <div className="care-chips" aria-label="오늘 요약">
-          <a className="is-wait" href="#/calls?pending=1">검토 대기 <b>{pending ?? "—"}</b></a>
-          <a className="is-today" href="#/calls">오늘 통화 <b>{todayCount ?? "—"}</b></a>
-        </div>
+      <header className="care-lead">
+        <h1 id="care-home-title">{headline}</h1>
+        <a className="care-cta" href={pending ? "#/calls?pending=1" : "#/call"}>{pending ? "검토하기" : "전화 받기"}</a>
+      </header>
+
+      <section className="care-stats" aria-label="오늘 요약">
+        <a href="#/calls?pending=1"><b>{pending ?? "—"}</b><span>검토 대기</span></a>
+        <a href="#/calls"><b>{todayCount ?? "—"}</b><span>오늘 통화</span></a>
+        <a href="#/calls"><b>{rows ? rows.length : "—"}</b><span>전체 기록</span></a>
       </section>
 
-      <nav className="care-tiles" aria-label="바로 시작">
-        {tiles.map(({ href, label, hint, tone, Icon }) => (
-          <a href={href} key={href} data-tone={tone}>
-            <span className="care-tile-icon"><Icon size={20} aria-hidden="true" /></span>
-            <strong>{label}</strong>
-            <small>{hint}</small>
-          </a>
-        ))}
-      </nav>
+      <section className="care-block" aria-labelledby="care-upcoming-title">
+        <div className="care-block-head">
+          <h2 id="care-upcoming-title">오늘 예정 통화</h2>
+          <a href="#/call?view=booking">예약</a>
+        </div>
+        {rows && upcoming.length === 0 && <p className="care-empty">예정된 통화가 없어요. <a href="#/call?view=booking">시간 정하기</a></p>}
+        {upcoming.length > 0 && <ul>
+          {upcoming.map(row => <CallRow row={row} key={row.call_id ?? row.session_id} note="받을 통화" />)}
+        </ul>}
+      </section>
 
-      <section className="care-recent" aria-labelledby="care-recent-title">
-        <div className="care-recent-head">
+      <section className="care-block" aria-labelledby="care-recent-title">
+        <div className="care-block-head">
           <h2 id="care-recent-title">최근 통화</h2>
           <a href="#/calls">전체 보기</a>
         </div>
-        {rows === null && <p role="status">통화를 불러오고 있어요…</p>}
-        {rows && recent.length === 0 && <p className="care-empty">아직 통화가 없어요. 전화 받기로 첫 안부를 시작하세요.</p>}
+        {rows === null && <p className="care-empty" role="status">통화를 불러오고 있어요…</p>}
+        {rows && recent.length === 0 && <p className="care-empty">아직 통화가 없어요. <a href="#/call">전화 받기</a></p>}
         {recent.length > 0 && <ul>
-          {recent.map(row => <li key={row.call_id ?? row.session_id}>
-            <a href="#/calls">
-              <span className="care-initial" aria-hidden="true">{aliasMark(row.alias)}</span>
-              <span>
-                <strong>{row.alias}</strong>
-                <small>{listWhen(row.occurred_at, new Date())} · {needsReview(row) ? "검토 대기" : row.review_status === "approved" ? "승인 완료" : "통화"}</small>
-              </span>
-            </a>
-          </li>)}
+          {recent.map(row => <CallRow row={row} key={(row.call_id ?? row.session_id) + "-recent"} note={needsReview(row) ? "검토 대기" : row.review_status === "approved" ? "승인 완료" : "통화"} />)}
         </ul>}
       </section>
     </main>
   );
+}
+
+function CallRow({ row, note }: { row: CallHistoryRow; note: string }) {
+  return <li>
+    <a href="#/calls">
+      <span className="care-initial" aria-hidden="true">{aliasMark(row.alias)}</span>
+      <span>
+        <strong>{row.alias}</strong>
+        <small>{listWhen(row.occurred_at, new Date())} · {note}</small>
+      </span>
+      <ChevronRight size={18} aria-hidden="true" />
+    </a>
+  </li>;
 }

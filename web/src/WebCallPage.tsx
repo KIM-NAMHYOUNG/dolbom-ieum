@@ -454,7 +454,7 @@ export default function WebCallPage({ initialClientId, view }: { initialClientId
         </>}
         {clientId && <span className="webcall-reception" data-enabled={enabled} role="status">
           {enabled ? <Bell aria-hidden="true" size={18} /> : <BellOff aria-hidden="true" size={18} />}
-          {enabled ? "수신 대기 중" : "수신 대기 꺼짐"}
+          {enabled ? "안부 전화 수신 대기" : "수신 대기 꺼짐"}
         </span>}
       </div>
       <div className="receiver-controls">

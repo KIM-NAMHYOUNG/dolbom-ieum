@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ArrowRight, CalendarPlus } from "lucide-react";
+import { ArrowLeft, CalendarPlus } from "lucide-react";
 import { apiErrorMessage } from "./api";
 import type { Turn } from "./api";
 import {
@@ -30,21 +30,6 @@ function useMatchMedia(query: string) {
   return matches;
 }
 
-function initial(alias: string) {
-  const parts = alias.trim().split(/\s+/);
-  const last = parts[parts.length - 1];
-  if (parts.length > 1 && last && last.length <= 2) return last;
-  return alias.trim().slice(0, 1) || "어";
-}
-
-function StatusLine({ row }: { row: CallHistoryRow }) {
-  const status = rowStatus(row);
-  return <span className="inbox-status">
-    {status.chips.map(chip => <span className={`inbox-chip-label is-${chip.tone}`} key={chip.tone}>{chip.label}</span>)}
-    {status.text && <span>{status.text}</span>}
-  </span>;
-}
-
 function ReviewValue({ status }: { status: CallHistoryRow["review_status"] }) {
   const cell = reviewCell(status);
   return cell.tone === "text" ? <>{cell.text}</> : <span className={`inbox-chip-label is-${cell.tone}`}>{cell.text}</span>;
@@ -52,10 +37,10 @@ function ReviewValue({ status }: { status: CallHistoryRow["review_status"] }) {
 
 function Utterance({ turn, review, alias }: { turn: Turn; review: InterviewReview; alias: string }) {
   const who = turn.speaker === "ai" ? "돌봄이음" : alias;
-  return <p>
-    <span className="inbox-num">{utteranceStamp(turn.at, review.started_at, turn.index)} · {who}</span>
-    {turn.text}
-  </p>;
+  return <div className={"inbox-bubble " + (turn.speaker === "ai" ? "is-ai" : "is-elder")}>
+    <span>{utteranceStamp(turn.at, review.started_at, turn.index)} · {who}</span>
+    <p>{turn.text}</p>
+  </div>;
 }
 
 function Preview({
@@ -87,67 +72,60 @@ function Preview({
     : `시각 미기록 · ${channelLabels[row.channel]}`;
   const missing = review ? review.rows.filter(item => item.answer == null).length : 0;
   const active = review?.rows.find(item => item.id === itemId) ?? null;
-  const go = action && href ? <a className="inbox-go" href={href}>{action} <ArrowRight size={16} strokeWidth={2} aria-hidden="true" /></a> : null;
+  const go = action && href ? <a className="inbox-go" href={href}>{action}</a> : null;
+  const summary = review?.rows.map(item => item.summary).filter(Boolean).slice(0, 3).join(" ") || callResultLabel(row.state);
 
-  return <section className="inbox-preview" aria-label="통화 미리보기">
-    {layout === "mobile" ? <div className="inbox-back">
-      <button type="button" onClick={onBack} aria-label="통화 목록으로"><ArrowLeft size={22} strokeWidth={1.75} aria-hidden="true" /></button>
-      <span>{listTitle}</span>
-    </div> : <div className="inbox-preview-bar">
-      <span className="inbox-num">{when}</span>
-      {go}
-    </div>}
-    <div className="inbox-preview-body">
-      <div className="inbox-stage">
-      <div className="inbox-read">
-      <h2>{row.alias}</h2>
-      {layout === "mobile" && <p className="inbox-meta inbox-num">{when}</p>}
-      {review && <p className="inbox-meta">{checklistCaption(review.rows.length, missing)}</p>}
-      {reviewState === "loading" && <p className="inbox-meta" role="status">면담 내용을 확인하고 있어요.</p>}
-      {reviewState === "error" && <p className="inbox-alert" role="alert">{errorMessage ?? "면담 내용을 불러오지 못했어요."} <button type="button" onClick={onRetry}>다시 불러오기</button></p>}
-      {!row.session_id && <p className="inbox-meta">이 통화에는 연결된 면담이 없어요.</p>}
-      <dl className="inbox-facts">
-        <div><dt>통화 결과</dt><dd>{callResultLabel(row.state)}</dd></div>
-        <div><dt>면담 기록</dt><dd><ReviewValue status={row.review_status} /></dd></div>
-        <div><dt>통화 후</dt><dd className="inbox-num">{elapsedLabel(row.occurred_at, new Date())}</dd></div>
-      </dl>
-      {review && review.rows.length > 0 && <>
-        <h3>체크리스트 {layout === "desktop" && <small>원문 기준 미리보기</small>}</h3>
-        <ul className="inbox-check">
+  return <>
+    <section className="inbox-preview" aria-label="통화 미리보기">
+      {layout === "mobile" && <div className="inbox-back">
+        <button type="button" onClick={onBack} aria-label="통화 목록으로"><ArrowLeft size={22} strokeWidth={1.75} aria-hidden="true" /></button>
+        <span>{listTitle}</span>
+      </div>}
+      <header className="inbox-detail-head">
+        <h2>{row.alias}</h2>
+        <p className="inbox-num">{when}</p>
+      </header>
+      <div className="inbox-detail-scroll">
+        {review && <p className="inbox-meta">{checklistCaption(review.rows.length, missing)}</p>}
+        {reviewState === "loading" && <p className="inbox-meta" role="status">면담 내용을 확인하고 있어요.</p>}
+        {reviewState === "error" && <p className="inbox-alert" role="alert">{errorMessage ?? "면담 내용을 불러오지 못했어요."} <button type="button" onClick={onRetry}>다시 불러오기</button></p>}
+        {!row.session_id && <p className="inbox-meta">이 통화에는 연결된 면담이 없어요.</p>}
+        {review && review.rows.length > 0 && <ul className="inbox-check">
           {review.rows.map(item => {
             const mark = evidenceMark(item);
             const on = item.id === active?.id;
             return <li key={item.id}>
               <button type="button" className={"inbox-check-row" + (on ? " is-on" : "")} aria-pressed={on} onClick={() => setItemId(item.id)}>
-                <b>{item.label}</b>
-                <span className="inbox-check-value">{item.summary}</span>
-                <span className={"inbox-check-count" + (mark.missing ? " is-miss" : "")}>{mark.text}</span>
+                <span>{item.summary ? `${item.label} ${item.summary}` : item.label}</span>
+                <b className={mark.missing ? "is-miss" : "is-ok"}>{mark.missing ? "확인 필요" : "✓"}</b>
               </button>
             </li>;
           })}
-        </ul>
-        {layout === "desktop" && active && <Evidence item={active} review={review} alias={row.alias} />}
-      </>}
-      {review && review.rows.length === 0 && <p className="inbox-meta">{checklistCaption(0, 0)}</p>}
+        </ul>}
+        {review && review.rows.length === 0 && <p className="inbox-meta">{checklistCaption(0, 0)}</p>}
+        {review && active && <Evidence item={active} review={review} alias={row.alias} />}
       </div>
-      {layout === "desktop" && <aside className="inbox-side" aria-label="통화 요약">
-        <span className="inbox-avatar" aria-hidden="true">{initial(row.alias)}</span>
-        <p>통화 결과</p><strong>{callResultLabel(row.state)}</strong>
-        <p>면담 기록</p><strong><ReviewValue status={row.review_status} /></strong>
-        <p>통화 후</p><strong className="inbox-num">{elapsedLabel(row.occurred_at, new Date())}</strong>
-        {review && <><p>근거</p><strong>{review.rows.length - missing} / {review.rows.length}</strong></>}
-        <div className="inbox-side-action">{go}</div>
-      </aside>}
-      </div>
-    </div>
-    {layout === "mobile" && <div className="inbox-foot">{go ?? <p>면담 기록이 없어요.</p>}</div>}
-  </section>;
+      {layout === "mobile" && <div className="inbox-foot">{go ?? <p>면담 기록이 없어요.</p>}</div>}
+    </section>
+    {layout === "desktop" && <aside className="inbox-panel" aria-label="통화 요약">
+      <h2>AI 요약</h2>
+      <p className="inbox-summary">{summary}</p>
+      <h2>대상자</h2>
+      <dl>
+        <div><dt>이름</dt><dd>{row.alias}</dd></div>
+        <div><dt>통화 결과</dt><dd>{callResultLabel(row.state)}</dd></div>
+        <div><dt>면담 기록</dt><dd><ReviewValue status={row.review_status} /></dd></div>
+        <div><dt>통화 후</dt><dd className="inbox-num">{elapsedLabel(row.occurred_at, new Date())}</dd></div>
+      </dl>
+      {go ?? <p className="inbox-meta">면담 기록이 없어요.</p>}
+    </aside>}
+  </>;
 }
 
 function Evidence({ item, review, alias }: { item: InterviewReviewRow; review: InterviewReview; alias: string }) {
   const turns = [item.question, item.answer].filter((turn): turn is Turn => turn != null);
   return <div className="inbox-evidence">
-    <h3>{item.label} <small>근거 발화</small></h3>
+    <h3>{item.label}</h3>
     {turns.length > 0 ? <div className="inbox-utter">
       {turns.map(turn => <Utterance turn={turn} review={review} alias={alias} key={turn.index} />)}
     </div> : <p className="inbox-miss">이 항목에 연결된 근거 발화가 없어요.</p>}
@@ -257,12 +235,13 @@ export default function CallReviewList({ recordsOnly, clientId = null, pendingOn
     const key = rowKey(row);
     const on = selected != null && key === rowKey(selected);
     const status = rowStatus(row);
+    const tone = status.chips[0]?.tone ?? (row.review_status === "approved" ? "ok" : "text");
     return <button type="button" className={"inbox-item" + (on ? " is-on" : "") + (status.dim ? " is-off" : "")}
       key={key} aria-pressed={on} onClick={() => choose(row)}>
-      <span className="inbox-avatar" aria-hidden="true">{initial(row.alias)}</span>
+      <span className={"inbox-dot is-" + tone} aria-hidden="true" />
       <span className="inbox-name">{row.alias}</span>
       <time className="inbox-when inbox-num" dateTime={row.occurred_at ?? undefined}>{listWhen(row.occurred_at, now)}</time>
-      <StatusLine row={row} />
+      <span className="inbox-line">{status.text || channelLabels[row.channel]}</span>
     </button>;
   }
 

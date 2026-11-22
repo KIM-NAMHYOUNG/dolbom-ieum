@@ -1,84 +1,84 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
-import { needsReview } from "./callInbox";
 import { Icon } from "./icons";
-import { getCallHistory } from "./phone-api";
-import type { Route } from "./route";
+import { callsLink, clientsLink, recordsLink, type Route } from "./route";
 
-function sectionOf(route: Route) {
-  if (route.kind === "home") return "home";
-  if (route.kind === "calls" || route.kind === "records" || route.kind === "review") return "desk";
-  if (route.kind === "call") return "schedule";
-  if (route.kind === "voice") return "voice";
-  if (route.kind === "checkin") return "checkin";
-  if (route.kind === "staff") return "staff";
-  return "other";
+function currentPage(route: Route) {
+  if (route.kind === "review" || route.kind === "report") return "records";
+  return route.kind;
 }
 
 export default function AppShell({ route, inbox, children }: {
   route: Route; inbox: boolean; canvas?: boolean; children: ReactNode;
 }) {
-  const client = "clientId" in route ? route.clientId : null;
-  const section = sectionOf(route);
-  const callsHref = client ? `#/calls?${new URLSearchParams({ client })}` : "#/calls";
+  const page = currentPage(route);
+  const clientId = "clientId" in route ? route.clientId : null;
   const schedule = new URLSearchParams({ view: "booking" });
-  if (client) schedule.set("client", client);
-  const [pending, setPending] = useState<number | null>(null);
-  const [more, setMore] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    getCallHistory(controller.signal).then(rows => {
-      if (!controller.signal.aborted) setPending(rows.filter(needsReview).length);
-    }).catch(() => { if (!controller.signal.aborted) setPending(null); });
-    return () => controller.abort();
-  }, [route.kind]);
+  if (clientId) schedule.set("client", clientId);
 
-  const main = [
-    { id: "home", label: "업무 홈", href: "#/", icon: "grid" },
-    { id: "desk", label: "통화·면담", href: callsHref, icon: "inbox", count: pending },
-    { id: "schedule", label: "전화 일정", href: `#/call?${schedule}`, icon: "calendar" },
+  const links = [
+    { id: "calls", label: "통화", title: "통화 현황", href: callsLink(), icon: "phone" },
+    { id: "clients", label: "대상자", title: "대상자 관리", href: clientsLink(), icon: "people" },
+    { id: "records", label: "기록", title: "면담 기록", href: recordsLink(), icon: "file" },
   ];
-  const extra = [
-    { id: "staff", label: "대상자", href: "#/staff?view=clients", icon: "people" },
+  const tools = [
+    { id: "call", label: "전화 일정", href: "#/call?" + schedule, icon: "calendar" },
+    { id: "checkin", label: "글 안부", href: clientId ? "#/checkin?" + new URLSearchParams({ client: clientId }) : "#/checkin", icon: "message" },
     { id: "voice", label: "음성 시험", href: "#/voice", icon: "mic" },
-    { id: "checkin", label: "글 안부", href: client ? `#/checkin?${new URLSearchParams({ client })}` : "#/checkin", icon: "message" },
-    { id: "records", label: "면담 기록", href: client ? `#/records?${new URLSearchParams({ client })}` : "#/records", icon: "file" },
+    { id: "staff", label: "담당자 업무", href: "#/staff", icon: "grid" },
   ];
+  const menu = useRef<HTMLDetailsElement>(null);
+  const main = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (menu.current) menu.current.open = false;
+  }, [route]);
+  const view = "view" in route ? route.view : undefined;
+  useEffect(() => { main.current?.scrollTo(0, 0); }, [route.kind, view]);
+  useEffect(() => {
+    function clickAway(event: PointerEvent) {
+      const el = menu.current;
+      if (el?.open && event.target instanceof Node && !el.contains(event.target)) el.open = false;
+    }
+    function dismiss(event: KeyboardEvent) {
+      const el = menu.current;
+      if (event.key === "Escape" && el?.open) {
+        el.open = false;
+        el.querySelector("summary")?.focus();
+      }
+    }
+    document.addEventListener("pointerdown", clickAway);
+    document.addEventListener("keydown", dismiss);
+    return () => {
+      document.removeEventListener("pointerdown", clickAway);
+      document.removeEventListener("keydown", dismiss);
+    };
+  }, []);
 
   return <div className="app-shell">
-    <aside className="side" aria-label="주요 메뉴">
-      <a className="brand" href="#/"><span><Icon name="link" size={18} /></span>돌봄이음</a>
-      <nav className="side-nav">
-        {main.map(item => <a key={item.id} href={item.href} aria-current={section === item.id ? "page" : undefined}>
-          <Icon name={item.icon} size={18} /><span>{item.label}</span>
-          {item.count != null && item.count > 0 && <em>{item.count}</em>}
-        </a>)}
-        <p>업무</p>
-        {extra.map(item => <a key={item.id} href={item.href} aria-current={section === item.id || (item.id === "records" && route.kind === "review" && route.from === "records") ? "page" : undefined}>
-          <Icon name={item.icon} size={18} /><span>{item.label}</span>
-        </a>)}
-      </nav>
-      <div className="side-foot">
-        <span><i aria-hidden="true" />수신 대기 중</span>
-        <a href="#/call">수신 미리보기</a>
-      </div>
-    </aside>
+    <nav className="side" aria-label="주요 메뉴">
+      <a className="brand" href="#/" aria-label="돌봄이음 업무 홈" title="업무 홈" aria-current={page === "home" ? "page" : undefined}>
+        <span className="brand-mark"><Icon name="link" size={20} /></span><span className="brand-caption">홈</span>
+      </a>
+      {links.map(item => <a className="nav-destination" key={item.id} href={item.href}
+        title={item.title} aria-current={page === item.id ? "page" : undefined}>
+        <Icon name={item.icon} size={20} /><span>{item.label}</span>
+      </a>)}
+      <details className="nav-tools" ref={menu} onBlur={event => {
+        if (event.relatedTarget instanceof Node && !event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+      }}>
+        <summary className="nav-destination" aria-label="업무 메뉴 더보기" title="업무 메뉴 더보기" data-active={tools.some(item => item.id === page)}>
+          <Icon name="menu" size={19} /><span>더보기</span>
+        </summary>
+        <div className="nav-tools-list">
+          {tools.map(item => <a key={item.id} href={item.href} aria-current={page === item.id ? "page" : undefined}
+            onClick={() => { if (menu.current) menu.current.open = false; }}>
+            <Icon name={item.icon} size={17} />{item.label}
+          </a>)}
+        </div>
+      </details>
+    </nav>
     <div className="shell-body">
-      <header className="mobile-top">
-        <a className="brand" href="#/"><span><Icon name="link" size={16} /></span>돌봄이음</a>
-        <strong>{section === "desk" ? "통화·면담" : section === "schedule" ? "전화 일정" : section === "voice" ? "음성 시험" : section === "staff" ? "대상자" : section === "checkin" ? "글 안부" : "업무 홈"}</strong>
-      </header>
-      <div className={"shell-main" + (inbox ? " is-inbox" : "")}>{children}</div>
-      <nav className="tabbar" aria-label="주요 메뉴">
-        <a href="#/" aria-current={section === "home" ? "page" : undefined}><Icon name="grid" size={20} /><span>홈</span></a>
-        <a href={callsHref} aria-current={section === "desk" ? "page" : undefined}><Icon name="inbox" size={20} /><span>통화</span></a>
-        <a href={`#/call?${schedule}`} aria-current={section === "schedule" ? "page" : undefined}><Icon name="calendar" size={20} /><span>일정</span></a>
-        <button type="button" aria-expanded={more} onClick={() => setMore(value => !value)}><Icon name="menu" size={20} /><span>더보기</span></button>
-      </nav>
-      {more && <div className="more-sheet">
-        {extra.map(item => <a key={item.id} href={item.href} onClick={() => setMore(false)}>{item.label}</a>)}
-        <a href="#/staff" onClick={() => setMore(false)}>작업 공간</a>
-      </div>}
+      <div ref={main} className={"shell-main" + (inbox ? " is-inbox" : "")}>{children}</div>
     </div>
   </div>;
 }

@@ -3,7 +3,7 @@ import { formatStartTime, periodLabels, stateLabels } from "./presentation";
 import { findEvidenceTurn } from "./SessionChecklist";
 
 export function InterviewHeading({ session, alias }: { session: SessionView; alias: string }) {
-  const labels = { done: "내용 정리됨", pending: "내용 정리 중", failed: "정리 실패", skipped: "정리 생략", not_started: "정리 전" };
+  const labels = { done: "관찰값 정리 완료", pending: "관찰값 정리 중", failed: "관찰값 정리 실패", skipped: "대화 원문 기준", not_started: "관찰값 정리 전" };
   return <header className="interview-heading">
     <div className="interview-masthead">
       <div className="interview-letterhead">
@@ -15,7 +15,7 @@ export function InterviewHeading({ session, alias }: { session: SessionView; ali
       </div>
       <div className="interview-title"><h1>안부 면담 결과지</h1></div>
       <p className="interview-summary">{labels[session.extraction]}
-        {session.extraction === "done" && <> · 관찰 기록 {session.facts.length}건</>}
+        {session.facts.length > 0 && <> · 관찰값 {session.facts.length}건</>}
         {session.state === "escalated" && <> · 응급 안내로 면담을 마쳤습니다.</>}
       </p>
     </div>
@@ -41,9 +41,9 @@ export function InterviewFollowup({ session, domains }: { session: SessionView; 
       : !source ? "원문 대조 필요" : "추정 내용 재확인";
     items.add(`${item?.label ?? fact.item} · ${periodLabels[fact.period]} · ${issue}`);
   }
+  if (!items.size) return null;
   return <section className="interview-followup">
     <h2>다음 면담에서 확인할 내용</h2>
-    {items.size ? <ul>{Array.from(items, (item) => <li key={item}>{item}</li>)}</ul>
-      : <p>이번에 기록한 항목 중 추가 확인으로 분류된 내용이 없습니다.</p>}
+    <ul>{Array.from(items, (item) => <li key={item}>{item}</li>)}</ul>
   </section>;
 }

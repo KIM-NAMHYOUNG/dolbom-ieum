@@ -1,80 +1,60 @@
-import { useEffect, useRef, useState } from "react";
-import { apiErrorMessage, apiErrorStatus } from "./api";
-import type { Turn } from "./api";
-import { utteranceStamp } from "./callInbox";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { apiErrorMessage, apiErrorStatus, type Turn } from "./api";
+import { checklistCaption, detailWhen, evidenceMark, reviewCell, utteranceStamp } from "./callInbox";
 import { Icon } from "./icons";
+import { recordGroups } from "./interviewRecordGroups";
 import { reportLink } from "./route";
-import { getInterviewReview, writeInterviewReview } from "./session-review-api";
-import type { InterviewReview, InterviewReviewRow } from "./session-review-api";
+import { getInterviewReview, writeInterviewReview, type InterviewReview, type InterviewReviewRow } from "./session-review-api";
 
 type Notice = { error: boolean; text: string; conflict?: boolean };
-type Speech = { kind: "question" | "answer"; turn: Turn };
+type UnfinishedReview = {
+  revision: string;
+  note: string;
+  edits: Record<string, string>;
+  activeId: string | null;
+};
+// Keep edits across in-app navigation. Only the server's save and approve actions persist them.
+const unfinished = new Map<string, UnfinishedReview>();
 
-const seoulDate = new Intl.DateTimeFormat("ko-KR", {
-  timeZone: "Asia/Seoul", year: "numeric", month: "numeric", day: "numeric",
-  hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-});
-
-function whenLabel(iso: string | null) {
-  if (!iso) return "시각 미기록";
-  const parts = seoulDate.formatToParts(new Date(iso));
-  const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find(part => part.type === type)?.value ?? "";
-  return `${pick("year")}. ${Number(pick("month"))}. ${Number(pick("day"))}. ${pick("hour")}:${pick("minute")}`;
+function Quote({ turn, review }: { turn: Turn; review: InterviewReview }) {
+  const speaker = turn.speaker === "ai" ? "돌봄이음" : review.alias.includes("어르신") ? review.alias : `${review.alias} 어르신`;
+  return <p className="ci-turn"><span><time dateTime={turn.at ?? undefined}>{utteranceStamp(turn.at,review.started_at,turn.index)}</time> · {speaker}</span>{turn.text}</p>;
 }
-
-function speechFor(row: InterviewReviewRow): Speech[] {
-  const lines: Speech[] = [];
-  if (row.question) lines.push({ kind: "question", turn: row.question });
-  if (row.answer) lines.push({ kind: "answer", turn: row.answer });
-  return lines;
-}
-
-function SpeechLines({ lines, review, bubbles = false }: { lines: Speech[]; review: InterviewReview; bubbles?: boolean }) {
-  return <div className={bubbles ? "bubbles" : "quotes"}>{lines.map(line => <div className={"turn " + line.kind} key={line.turn.index + line.kind}>
-    <div className="by">
-      <b>{line.kind === "question" ? "돌봄이음" : review.alias}</b>
-      <time dateTime={line.turn.at ?? undefined}>{utteranceStamp(line.turn.at, review.started_at, line.turn.index)}</time>
-    </div>
-    <p>{line.turn.text}</p>
-  </div>)}</div>;
-}
-
-function badge(review: InterviewReview, listStatus: "pending" | "draft" | "approved" | null) {
-  if (review.status === "approved" || listStatus === "approved") return { tone: "approved", text: "승인 완료" };
-  if (listStatus === "draft") return { tone: "draft", text: "임시저장" };
-  if (review.session_state === "no_answer") return { tone: "missed", text: "부재중" };
-  return { tone: "pending", text: "검토 대기" };
-}
-
-export default function DeskReview({
-  review: initial, listStatus, channelLabel, onBack, onSaved,
-}: {
-  review: InterviewReview;
-  listStatus: "pending" | "draft" | "approved" | null;
-  channelLabel: string;
-  onBack: () => void;
-  onSaved: (next: InterviewReview) => void;
+export default function DeskReview({ review: initial, listStatus, channelLabel, occurredAt, result, dateNavigation, onSaved }: {
+  review: InterviewReview; listStatus: "pending" | "draft" | "approved" | null;
+  channelLabel: string; occurredAt: string | null; result: string; dateNavigation?: ReactNode; onSaved: (next: InterviewReview) => void;
 }) {
+  const [restored] = useState(() => {
+    const cached = unfinished.get(initial.session_id);
+    return initial.can_edit && initial.status !== "approved" && cached?.revision === initial.revision ? cached : null;
+  });
   const [review, setReview] = useState(initial);
-  const [note, setNote] = useState(initial.note);
-  const [edits, setEdits] = useState<Record<string, string>>({});
-  const [editor, setEditor] = useState<{ rowId: string; text: string } | null>(null);
-  const [expanded, setExpanded] = useState<string | null>(() =>
-    (initial.rows.find(row => row.label === "외출" && (row.answer || row.question))
-      ?? initial.rows.find(row => row.answer)
-      ?? initial.rows.find(row => row.question))?.id ?? null);
-  const [tab, setTab] = useState<"check" | "speech">("check");
+  const [reviewing, setReviewing] = useState(Boolean(restored));
+  const [note, setNote] = useState(restored?.note ?? initial.note);
+  const [edits, setEdits] = useState<Record<string, string>>(restored?.edits ?? {});
+  const [activeId, setActiveId] = useState<string | null>(restored?.activeId ?? null);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const locked = useRef(false);
+  const groups = recordGroups(review.rows);
+  const [recorded, unrecorded] = groups;
+  const active = review.rows.find(row => row.id === activeId) ?? recorded.rows[0] ?? unrecorded.rows[0];
   const writable = review.can_edit && review.status !== "approved";
-  const summaryOf = (row: InterviewReviewRow) => editor?.rowId === row.id ? editor.text : (edits[row.id] ?? row.summary);
-  const dirty = note !== review.note || Object.keys(edits).length > 0 || Boolean(editor && editor.text !== (edits[editor.rowId] ?? review.rows.find(row => row.id === editor.rowId)?.summary));
-  const invalid = review.rows.some(row => !summaryOf(row).trim());
-  const lines = review.rows.flatMap(speechFor).sort((a, b) => a.turn.index - b.turn.index);
-  const status = badge(review, listStatus);
-  const mutating = busy || confirm;
+  const editing = reviewing && writable;
+  const dirty = note !== review.note || Object.keys(edits).length > 0;
+  const invalid = Object.values(edits).some(text => !text.trim());
+  const status = reviewCell(review.status === "approved" ? "approved" : listStatus ?? (writable ? "pending" : null));
+  const alias = review.alias.includes("어르신") ? review.alias : `${review.alias} 어르신`;
+  const lines = [...new Map(review.rows.flatMap(row => [row.question, row.answer]).filter((v): v is Turn => !!v).map(turn => [turn.index, turn])).values()]
+    .sort((a,b) => a.index-b.index);
+  useEffect(() => {
+    if (!dirty) {
+      unfinished.delete(review.session_id);
+      return;
+    }
+    unfinished.set(review.session_id, { revision: review.revision, note, edits, activeId });
+  }, [activeId, dirty, edits, note, review.revision, review.session_id]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -82,146 +62,99 @@ export default function DeskReview({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-
-  function pendingEdits() {
-    const changes = { ...edits };
-    if (!editor) return changes;
-    const text = editor.text.trim();
-    const original = review.rows.find(row => row.id === editor.rowId)?.summary;
-    if (text === original) delete changes[editor.rowId];
-    else changes[editor.rowId] = text;
-    return changes;
-  }
-  function accept(snapshot: InterviewReview, text: string) {
-    setReview(snapshot);
-    setNote(snapshot.note);
-    setEdits({});
-    setEditor(null);
-    setConfirm(false);
+  function accept(next: InterviewReview, text: string) {
+    unfinished.delete(next.session_id);
+    setReview(next); setNote(next.note); setEdits({}); setConfirm(false);
     setNotice({ error: false, text });
-    onSaved(snapshot);
+    if (next.status === "approved") setReviewing(false);
+    onSaved(next);
   }
   async function persist(approve: boolean) {
     if (locked.current || !writable || invalid) return;
-    locked.current = true;
-    setBusy(true);
-    setNotice(null);
+    locked.current = true; setBusy(true); setNotice(null);
     try {
-      accept(await writeInterviewReview(review, note, pendingEdits(), approve), approve ? "면담 기록을 승인했습니다." : "초안을 저장했습니다.");
+      const summaries = Object.fromEntries(Object.entries(edits).map(([id, value]) => [id, value.trim()]));
+      const snapshot = await writeInterviewReview(review, note, summaries, approve);
+      accept(snapshot, approve ? "면담 기록을 승인했습니다." : "초안을 저장했습니다.");
     } catch (error) {
-      setConfirm(false);
-      setNotice({ error: true, text: apiErrorMessage(error), conflict: apiErrorStatus(error) === 409 });
-    } finally {
-      locked.current = false;
-      setBusy(false);
-    }
+      setConfirm(false); setNotice({ error: true, text: apiErrorMessage(error), conflict: apiErrorStatus(error) === 409 });
+    } finally { locked.current = false; setBusy(false); }
   }
   async function reload() {
     if (locked.current) return;
-    locked.current = true;
-    setBusy(true);
-    try {
-      const snapshot = await getInterviewReview(review.session_id, new AbortController().signal);
-      accept(snapshot, "최신 기록을 불러왔습니다.");
-    } catch (error) {
-      setNotice({ error: true, text: apiErrorMessage(error), conflict: true });
-    } finally {
-      locked.current = false;
-      setBusy(false);
-    }
+    locked.current = true; setBusy(true);
+    try { accept(await getInterviewReview(review.session_id,new AbortController().signal), "최신 기록을 불러왔습니다."); }
+    catch (error) { setNotice({error:true,text:apiErrorMessage(error),conflict:true}); }
+    finally { locked.current=false; setBusy(false); }
   }
-
-  const actions = writable && (confirm ? <div className="confirm" role="group" aria-label="승인 확인">
-    <p>승인한 기록은 읽기 전용으로 보관됩니다.</p>
-    <button className="btn ghost" type="button" onClick={() => setConfirm(false)} autoFocus disabled={busy}>취소</button>
-    <button className="btn primary" type="button" disabled={busy} onClick={() => void persist(true)}><Icon name="check" size={15} />승인 확정</button>
-  </div> : <>
-    <button className="btn ghost" type="button" disabled={busy || invalid} onClick={() => void persist(false)}>초안 저장</button>
-    <button className="btn primary" type="button" disabled={busy || invalid} onClick={() => { setEditor(null); setNotice(null); setConfirm(true); }}>
-      <Icon name="check" size={15} />검토 후 승인
-    </button>
-  </>);
-  return <article className="sheet" aria-label={review.alias + " 면담 기록"}>
-    <header className="sheet-head">
-      <i aria-hidden="true">{review.alias.trim().slice(0, 1)}</i>
-      <div>
-        <h2>{review.alias.includes("어르신") ? review.alias : `${review.alias} 어르신`}</h2>
-        <p>{whenLabel(review.started_at)} · {channelLabel}</p>
-      </div>
-      <span className={"badge is-" + (status.tone === "approved" ? "ok" : status.tone === "pending" ? "wait" : status.tone === "draft" ? "draft" : "text")}>{status.text}</span>
-      <div className="sheet-actions">{actions}</div>
-    </header>
-    <div className="tabs" role="group" aria-label="면담 보기 방식">
-      <button type="button" aria-pressed={tab === "check"} onClick={() => setTab("check")}>면담 체크리스트 <span>{review.rows.length}</span></button>
-      <button type="button" aria-pressed={tab === "speech"} onClick={() => setTab("speech")}>전체 발화 <span>{lines.length}</span></button>
-    </div>
-    <div className="sheet-body">
-      {tab === "check" ? <section aria-label="면담 체크리스트">
-        {review.rows.length > 0 ? review.rows.map(row => {
-          const evidence = speechFor(row);
-          const opened = expanded === row.id && evidence.length > 0;
-          const editing = editor?.rowId === row.id;
-          const panelId = "evidence-" + review.session_id + "-" + row.id;
-          const summary = summaryOf(row);
-          return <div className={"check" + (opened ? " open" : "")} key={row.id}>
-            <div className="check-row">
-              <h3>{row.label}</h3>
-              <div className="summary">
-                {editing ? <div className="edit">
-                  <textarea autoFocus rows={2} aria-label={row.label + " 요약 수정"} value={editor.text} maxLength={1000} disabled={mutating}
-                    onChange={event => setEditor({ ...editor, text: event.target.value })} />
-                  <div>
-                    <button type="button" disabled={mutating} onClick={() => setEditor(null)}>취소</button>
-                    <button type="button" disabled={mutating || !editor.text.trim()} onClick={() => {
-                      const text = editor.text.trim();
-                      setEdits(current => {
-                        const next = { ...current };
-                        if (text === row.summary) delete next[row.id];
-                        else next[row.id] = text;
-                        return next;
-                      });
-                      setEditor(null);
-                    }}>반영</button>
-                  </div>
-                </div> : <>
-                  <span>{summary || "확인 필요"}</span>
-                  {writable && row.editable && <button type="button" className="pencil" disabled={editor !== null || mutating}
-                    aria-label={row.label + " 요약 수정"} title="요약 수정"
-                    onClick={() => { setEditor({ rowId: row.id, text: summary }); setNotice(null); }}>
-                    <Icon name="edit" size={14} />
-                  </button>}
-                </>}
-              </div>
-              {evidence.length > 0 ? <button className="source" type="button" aria-label={row.label + " 근거 발화"}
-                aria-expanded={opened} aria-controls={opened ? panelId : undefined}
-                onClick={() => setExpanded(opened ? null : row.id)}>발화 <Icon name="chevron-down" size={14} /></button>
-                : <span className="none">없음</span>}
-            </div>
-            {opened && <div className="evidence" id={panelId} role="region" aria-label={row.label + " 근거 원문"}>
-              <strong>근거 발화</strong>
-              <SpeechLines lines={evidence} review={review} />
-              {!row.answer && <p className="muted">이 질문에 연결된 답변이 없습니다.</p>}
-            </div>}
-          </div>;
-        }) : <p className="muted">{review.session_state === "no_answer" ? "연결되지 않은 통화입니다. 검토할 면담 항목이 없습니다." : "이 통화에 연결된 면담 항목이 없습니다."}</p>}
-      </section> : <section aria-label="전체 발화">
-        {lines.length ? <SpeechLines lines={lines} review={review} bubbles /> : <p className="muted">저장된 발화가 없습니다.</p>}
-      </section>}
-    </div>
-    <footer className="composer">
-      {review.session_state !== "no_answer" && <label>
-        담당자 메모
-        <textarea id={"note-" + review.session_id} rows={2} value={note} readOnly={!writable} disabled={mutating} maxLength={4000}
-          placeholder={writable ? "다음 통화에서 확인할 내용을 남겨 주세요." : "작성된 메모가 없습니다."}
-          onChange={event => { setNote(event.target.value); setNotice(null); }} />
+  function closeReview() {
+    if (dirty && !window.confirm("수정한 내용을 저장하지 않고 검토를 닫을까요?")) return;
+    setEdits({}); setNote(review.note); setReviewing(false); setConfirm(false); setNotice(null);
+  }
+  function renderRow(row: InterviewReviewRow) {
+    const chosen = row.id === active?.id;
+    const text = edits[row.id] ?? row.summary;
+    return <li key={row.id} className={chosen ? "ci-current" : undefined}>
+      <button className="ci-checkrow" type="button" aria-pressed={chosen}
+        aria-controls="review-row-source" onClick={() => setActiveId(row.id)}>
+        <b>{row.label}</b>
+        <span className={row.record_status === "unrecorded" ? "ci-missing" : "ci-summary"}>{text}</span>
+        <span className="ci-count">{evidenceMark(row)}</span>
+      </button>
+      {editing && chosen && row.editable && <label className="ci-edit">{row.label} 요약 수정
+        <textarea rows={2} maxLength={1000} value={text} disabled={busy || confirm}
+          onChange={event => {
+            const value = event.target.value;
+            setEdits(prev => {
+              const next = { ...prev };
+              if (value === row.summary) delete next[row.id];
+              else next[row.id] = value;
+              return next;
+            });
+            setNotice(null);
+          }}/>
       </label>}
-      <div className="composer-bar">
-        <span role={notice?.error ? "alert" : "status"}>{notice?.text || (dirty ? "저장할 변경 사항이 있어요" : review.read_only_reason ?? "")}</span>
-        {actions}
-        {notice?.conflict && <button className="btn ghost" type="button" disabled={busy} onClick={() => void reload()}>최신 기록 열기</button>}
-        <a href={reportLink(review.session_id)}>원본 면담 결과지</a>
+    </li>;
+  }
+  return <article className="ci-sheet" aria-label={alias + " 면담 기록"}>
+    <header className="ci-topbar">{dateNavigation ?? <span>{detailWhen(occurredAt)} · {channelLabel} · {result}</span>}
+      {writable && (editing ? <button className="ci-secondary" type="button" disabled={busy} onClick={closeReview}>검토 닫기</button> :
+        <button className="ci-primary" type="button" onClick={() => {setReviewing(true);setNotice(null);}}>검토하기 <Icon name="arrow-right" size={15}/></button>)}
+    </header>
+    <div className="ci-doc">
+      <div className="rd-title-line"><h1>{alias} 면담 기록</h1>
+        <span className={"rd-status rd-" + (review.status === "approved" ? "approved" : listStatus ?? "readonly")}>{status.text === "—" ? "열람 전용" : status.text}</span>
       </div>
-    </footer>
-    <button className="sr-back" type="button" onClick={onBack}>통화 목록</button>
+      <p className="ci-caption">{checklistCaption(review.rows.length, unrecorded.rows.length)}</p>
+      {review.rows.length > 0 && <div className="rd-review-layout"><section className="rd-checks">
+        <h3>면담 체크리스트 {editing && <small>면담 요약 수정</small>}</h3>
+        {groups.filter(group => group.rows.length > 0).map(group =>
+          <section key={group.status} className="ci-record-group" aria-label={group.label + " 항목"}>
+            <h4>{group.label} <span>{group.rows.length}개</span></h4>
+            <ul className="ci-checklist">{group.rows.map(renderRow)}</ul>
+          </section>
+        )}</section>
+        {active && <section id="review-row-source" className="ci-evidence" aria-label={active.label+" 대화 원문"}>
+          <h3>{active.label} <small>대화 원문</small></h3>
+          {(active.question || active.answer) && <div className="ci-quotes">{[active.question, active.answer].map(turn => turn && <Quote turn={turn} review={review} key={turn.index}/>)}</div>}
+          {!active.answer && <p className="ci-muted">이 항목에 연결된 답변 원문이 없습니다.</p>}
+        </section>}
+      </div>}
+      {editing && <section className="ci-review-form" aria-label="면담 편집">
+        <label>담당자 메모<textarea rows={3} maxLength={4000} value={note} disabled={busy || confirm} onChange={e=>{setNote(e.target.value);setNotice(null);}}/></label>
+        {confirm ? <div className="ci-actions" role="group" aria-label="승인 확인"><p>승인하면 이 기록은 읽기 전용으로 보관됩니다.</p>
+          <button className="ci-secondary" type="button" disabled={busy} onClick={()=>setConfirm(false)}>취소</button>
+          <button className="ci-primary" type="button" autoFocus disabled={busy} onClick={()=>void persist(true)}>승인 확정</button></div>
+        : <div className="ci-actions"><button className="ci-secondary" type="button" disabled={busy || invalid} onClick={()=>void persist(false)}>초안 저장</button>
+          <button className="ci-primary" type="button" disabled={busy || invalid} onClick={()=>{setNotice(null);setConfirm(true);}}>검토 후 승인</button></div>}
+      </section>}
+      {!editing && review.note && <section className="ci-memo"><h3>담당자 메모</h3><p>{review.note}</p></section>}
+      {notice && <div className="ci-feedback" role={notice.error ? "alert" : "status"}>{notice.text}{notice.conflict && <button type="button" disabled={busy} onClick={()=>void reload()}>최신 기록 열기</button>}</div>}
+      {!writable && review.read_only_reason && <p className="ci-muted">{review.read_only_reason}</p>}
+      <div className="ci-related">
+        {lines.length > 0 && <details><summary>연결된 근거 발화 {lines.length}개</summary><div className="ci-quotes">{lines.map(turn=><Quote key={turn.index} turn={turn} review={review}/>)}</div></details>}
+        <a href={reportLink(review.session_id)}>원본 면담 결과지 <Icon name="arrow-up-right" size={13}/></a>
+      </div>
+    </div>
   </article>;
 }

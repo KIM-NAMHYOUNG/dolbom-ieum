@@ -1,3 +1,4 @@
+import { seoulDay } from "./contactFilters.ts";
 import type { CallHistoryRow } from "./phone-api";
 import type { InterviewReviewRow } from "./session-review-api";
 
@@ -39,8 +40,8 @@ export function needsReview(row: Pick<CallHistoryRow, "review_status">) {
   return row.review_status === "pending" || row.review_status === "draft";
 }
 
-export function isRecord(row: Pick<CallHistoryRow, "session_id" | "state">) {
-  return !!row.session_id && (row.state === "completed" || row.state === "escalated" || row.state === "no_answer");
+export function isRecord(row: Pick<CallHistoryRow, "session_id" | "review_status">) {
+  return !!row.session_id && row.review_status != null;
 }
 
 function stamp(row: Pick<CallHistoryRow, "occurred_at">) {
@@ -59,6 +60,31 @@ function byTimeThenId(order: "asc" | "desc") {
   };
 }
 
+interface PersonRecords {
+  clientId: string;
+  alias: string;
+  count: number;
+  days: Map<string | null, CallHistoryRow[]>;
+}
+
+export function groupRecordsByPerson(rows: CallHistoryRow[]): PersonRecords[] {
+  const people = new Map<string, PersonRecords>();
+  for (const row of [...rows].sort(byTimeThenId("desc"))) {
+    let person = people.get(row.client_id);
+    if (!person) {
+      person = { clientId: row.client_id, alias: row.alias, count: 0, days: new Map() };
+      people.set(row.client_id, person);
+    }
+    const day = seoulDay(row.occurred_at);
+    const records = person.days.get(day);
+    if (records) records.push(row);
+    else person.days.set(day, [row]);
+    person.count++;
+  }
+  return [...people.values()].sort((a, b) =>
+    a.alias.localeCompare(b.alias, "ko") || a.clientId.localeCompare(b.clientId, "ko"));
+}
+
 /** 검토 필요: escalated first, then oldest. 이전 통화: newest first. */
 export function groupCalls(rows: CallHistoryRow[]) {
   const needs = rows.filter(needsReview).sort((a, b) => {
@@ -71,7 +97,7 @@ export function groupCalls(rows: CallHistoryRow[]) {
 }
 
 export function reviewAction(row: Pick<CallHistoryRow, "session_id" | "review_status">): "검토하기" | "기록 보기" | null {
-  if (!row.session_id) return null;
+  if (!isRecord(row)) return null;
   return needsReview(row) ? "검토하기" : "기록 보기";
 }
 
@@ -108,16 +134,13 @@ export function reviewCell(status: CallHistoryRow["review_status"]): { tone: "wa
 }
 
 export function evidenceMark(row: Pick<InterviewReviewRow, "question" | "answer">) {
-  if (row.answer == null) return { missing: true, text: "근거 없음" };
-  const count = (row.question == null ? 0 : 1) + 1;
-  return { missing: false, text: `발화 ${count}` };
+  if (!row.answer) return row.question ? "질문만 있음" : "발화 없음";
+  return row.question ? "발화 2개" : "발화 1개";
 }
 
 export function checklistCaption(total: number, missing: number) {
   if (total === 0) return "정리된 면담 항목이 없어요.";
-  if (missing === 0) return `면담 체크리스트 ${total}개 항목 모두 근거 발화가 있어요.`;
-  if (missing === total) return `면담 체크리스트 ${total}개 항목 모두 근거 발화가 없어요.`;
-  return `면담 체크리스트 ${total}개 항목 중 ${missing}개는 근거 발화가 없어요.`;
+  return `전체 ${total}개 항목 · 기록됨 ${total - missing}개 · 미기록 ${missing}개`;
 }
 
 interface SeoulParts { year: string; month: string; day: string; hour: string; minute: string; weekday: string }

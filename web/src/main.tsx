@@ -5,6 +5,7 @@ import "./fonts.css";
 import "./style.css";
 import "./interview-report.css";
 import "./product.css";
+import "./service-layout.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("화면을 표시할 위치가 없습니다.");

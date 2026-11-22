@@ -1,0 +1,77 @@
+.app-shell .client-directory {
+  & .cd-add, & .cd-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .375rem;
+    min-height: 2rem;
+    font-size: .875rem;
+    font-weight: 610;
+  }
+  & .cd-add {
+    padding: .25rem .625rem;
+    border: 1px solid var(--ci-line);
+    border-radius: .4375rem;
+    background: white;
+  }
+  & .cd-add:hover { background: var(--ci-soft); }
+  & :is(.cd-add, .cd-link, .cd-records, .cd-person) svg { width: 1em; height: 1em; flex: none; }
+  & .ci-controls .client-picker { width: 100%; }
+  & .ci-scroll > h2 span { margin-left: .25rem; font-variant-numeric: tabular-nums; }
+  & .cd-person[aria-current="true"] { background: var(--ci-soft); }
+  & .cd-person > svg { color: var(--ci-muted); }
+  & .cd-person:not(:hover):not([aria-current="true"]) > svg { visibility: hidden; }
+  & .ci-detail:focus { outline: 0; }
+  & .ci-topbar { padding-inline-end: var(--ci-inset); }
+  & .cd-document {
+    padding: 2rem var(--ci-inset) 2.5rem;
+    color: var(--ci-ink); overflow-wrap: anywhere;
+    container: client-document / inline-size;
+  }
+  & .cd-profile { margin: 0 0 1.5rem; }
+  & .cd-profile h2 { font-size: 1.75rem; line-height: 1.35; font-weight: 725; letter-spacing: -.055em; }
+  & .cd-profile p, & .cd-state, & .cd-notice { margin: .3125rem 0 0; color: var(--ci-muted); font-size: .9375rem; }
+  & .cd-notice { margin-bottom: 1rem; }
+  & .cd-body { display: grid; gap: 1.75rem; }
+  & :is(.cd-plan, .cd-history) { min-width: 0; }
+  & .cd-body h3 { font-size: 1.0625rem; line-height: 1.45; font-weight: 685; letter-spacing: -.035em; }
+  & .cd-plan > h3, & .cd-subhead { display: flex; align-items: center; min-height: 2.75rem; border-bottom: 1px solid var(--ci-line); }
+  & .cd-subhead { justify-content: space-between; gap: .75rem; }
+  & dl.cd-fields { display: block; margin: 0; padding: 0; }
+  & .cd-fields > div {
+    display: grid; grid-template-columns: minmax(4.5rem, 21%) minmax(0, 1fr); gap: 1rem;
+    padding: .75rem 0; border-bottom: 1px solid var(--ci-line);
+  }
+  & .cd-fields dt { color: #615f57; font-size: .875rem; font-weight: 590; }
+  & .cd-fields dd { margin: 0; font-size: 1rem; }
+  & .cd-fields dd strong { font-weight: 600; }
+  & .cd-fields dd small { display: block; margin-top: .125rem; color: var(--ci-muted); font-size: .8125rem; }
+  & .cd-fields li + li { margin-top: .375rem; }
+  & ul.cd-goals { padding-left: 1.15em; list-style: disc; }
+  & .cd-goals li::marker { color: #99978e; font-size: .8em; }
+  & .cd-baseline { margin-top: .625rem; }
+  & .cd-baseline summary { min-height: 2.5rem; padding-block: .5rem; cursor: pointer; font-size: .9375rem; font-weight: 600; }
+  & .cd-link { font-size: .8125rem; color: #56564f; }
+  & .cd-link:hover { text-decoration: underline; }
+  & .cd-records a { display: flex; align-items: center; gap: .5rem; min-height: 3.25rem; padding: .5rem 0; border-bottom: 1px solid var(--ci-line); font-size: .9375rem; }
+  & .cd-records a:hover { background: var(--ci-soft); }
+  & .cd-records time { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+  & .cd-records svg, & .cd-status { color: var(--ci-muted); }
+  & .cd-status { font-size: .8125rem; }
+  & .cd-state { padding-block: .625rem; }
+  & .cd-phone { margin-top: 1.25rem; display: flow-root; }
+  & .cd-phone > .cd-link { float: right; position: relative; z-index: 1; margin-left: .75rem; }
+  & .cd-safety { margin: 1rem 0 0; max-width: 42rem; color: var(--ci-muted); font-size: .8125rem; }
+}
+@container client-document (min-width: 46rem) {
+  .app-shell .client-directory .cd-body { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: clamp(1.5rem, 3.5cqi, 3.5rem); }
+  .app-shell .client-directory .cd-history { padding-left: clamp(1rem, 2.5cqi, 2.5rem); border-left: 1px solid var(--ci-line); }
+}
+@media (max-width: 760px) {
+  .app-shell main.client-directory.ci-detail-open > .ci-list { display: flex; flex: none; border-bottom: 1px solid var(--ci-line); }
+  .app-shell .client-directory.ci-detail-open .ci-list-head,
+  .app-shell .client-directory.ci-detail-open .ci-scroll { display: none; }
+  .app-shell .client-directory.ci-detail-open .ci-controls { padding-top: .625rem; }
+  .app-shell .client-directory .cd-document { padding: 1.375rem 1rem 2rem; }
+  .app-shell .client-directory .cd-profile { margin-bottom: 1rem; }
+}

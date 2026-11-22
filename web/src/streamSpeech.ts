@@ -1,5 +1,8 @@
 import { playSpeech, synthesize } from "./voice";
+import { playLocalKoreanSpeech } from "./deviceSpeech";
+import { voicePlayback } from "./api";
 import { maxPromptAnalysisBytes, trimPromptTail } from "./promptTail";
+import { trimWavLeadIn } from "./promptOnset";
 
 type SpeechOptions = {
   audio: HTMLAudioElement;
@@ -14,6 +17,7 @@ const appendBytes = 64 * 1024;
 const maxChunkBytes = 1024 * 1024;
 const preparationTimeoutMs = 20_000;
 const playbackStallMs = 5_000;
+let streamRetryAt = 0;
 
 export class SpeechPlaybackError extends Error {}
 type AwaitSpeech = <T>(work: () => Promise<T>, signal: AbortSignal) => Promise<T>;
@@ -64,12 +68,22 @@ function appendChunk(buffer: SourceBuffer, chunk: Uint8Array, signal: AbortSigna
   });
 }
 
-async function playBuffered({ audio, text, preparedId, signal, onBlocked }: SpeechOptions): Promise<void> {
+async function playBuffered({ audio, text, preparedId, signal, onBlocked, onPlaying }: SpeechOptions): Promise<void> {
   signal.throwIfAborted();
   const { blob } = await awaitSpeech(() => synthesize({ text, preparedId, signal }), signal);
   signal.throwIfAborted();
-  const playing = playSpeech({ audio, blob, signal, onBlocked });
-  checkPromptTail(audio, blob, signal);
+  if (!blob) {
+    try { await playLocalKoreanSpeech(text, signal, onPlaying); }
+    catch (error) {
+      signal.throwIfAborted();
+      throw new SpeechPlaybackError(error instanceof Error ? error.message : "기기의 음성 읽기를 시작하지 못했어요.");
+    }
+    return;
+  }
+  const playable = await trimWavLeadIn(blob).catch(() => blob);
+  signal.throwIfAborted();
+  const playing = playSpeech({ audio, blob: playable, signal, onBlocked });
+  checkPromptTail(audio, playable, signal);
   await playing;
 }
 
@@ -111,7 +125,12 @@ async function playProgressively({ audio, text, preparedId, signal, onBlocked }:
       }), controller.signal);
       controller.signal.throwIfAborted();
       if (response.status === 401) throw new Error("접속 암호를 확인한 뒤 다시 시도해 주세요.");
-      if ([404, 405, 415, 501].includes(response.status)) throw new StreamingUnavailable();
+      if ([404, 405, 415, 501].includes(response.status)) {
+        // The current server does not serve MP3 streams. Use /speak directly
+        // on subsequent turns, while allowing a restarted server to change format.
+        streamRetryAt = performance.now() + 5 * 60_000;
+        throw new StreamingUnavailable();
+      }
       if (!response.ok) throw new Error("음성을 준비하지 못했어요. 다시 시도해 주세요.");
       const mediaType = response.headers.get("Content-Type")?.split(";", 1)[0].trim().toLowerCase();
       if (mediaType !== "audio/mpeg" || !response.body) throw new StreamingUnavailable();
@@ -255,9 +274,10 @@ export async function playStreamSpeech(options: SpeechOptions): Promise<void> {
       "소리 재생이 멈췄어요. 기기의 소리 출력을 확인하고 다시 재생하거나 글로 답해 주세요.",
     ));
   }, 250);
-  const local = { ...options, signal: controller.signal, onBlocked: autoplayBlocked };
+  const local = { ...options, signal: controller.signal, onBlocked: autoplayBlocked, onPlaying: playing };
   const playback = (async () => {
-    if (typeof MediaSource === "undefined" || !MediaSource.isTypeSupported("audio/mpeg")) {
+    if (voicePlayback === "buffered" || performance.now() < streamRetryAt ||
+      typeof MediaSource === "undefined" || !MediaSource.isTypeSupported("audio/mpeg")) {
       await playBuffered(local);
       return;
     }

@@ -1,4 +1,4 @@
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from unicodedata import normalize
 
@@ -23,14 +23,6 @@ from app.domain.models import (
 )
 from app.domain.registry import Registry
 
-_EMPTY_SECTION = {
-    DraftField.SERVICE_USE: "선택한 기간에 확인된 서비스 이용 기록이 없습니다.",
-    DraftField.SATISFACTION: "선택한 기간에 확인된 서비스 만족도 응답이 없습니다.",
-    DraftField.CONDITION_CHANGE: "선택한 기간에 확인된 상태 관찰 기록이 없습니다.",
-    DraftField.PLAN_REVIEW: "선택한 기간에 근거가 확인된 변화 알림이 없으며, 지원계획 변경 여부는 담당자가 판단합니다.",
-    DraftField.OVERALL_OPINION: "별도로 작성된 담당자 종합의견이 없습니다.",
-}
-
 
 def observation_date(at: datetime) -> date:
     return at.astimezone(KOREA_TIME).date() if at.tzinfo else at.date()
@@ -53,9 +45,9 @@ def _evidence(session: Session, fact_index: int, fact: Fact, turn: Turn | None) 
     )
 
 
-def _field(fact: Fact) -> DraftField:
-    if fact.domain == DomainId.SERVICE_USE:
-        return DraftField.SATISFACTION if fact.item == "dissatisfaction" else DraftField.SERVICE_USE
+def draft_field(domain: DomainId, item: str) -> DraftField:
+    if domain == DomainId.SERVICE_USE:
+        return DraftField.SATISFACTION if item == "dissatisfaction" else DraftField.SERVICE_USE
     return DraftField.CONDITION_CHANGE
 
 
@@ -109,6 +101,7 @@ def _alert_evidence(alert: Alert, candidates: list[DraftEvidence]) -> list[Draft
 def build_draft_content(
     registry: Registry,
     visits: Sequence[tuple[Session, list[Fact], list[Alert]]],
+    responses: Mapping[str, list[DraftSentence]] | None = None,
 ) -> DraftContent:
     """Compile screened visits in chronological order without generating clinical decisions."""
     fields: dict[DraftField, list[DraftSentence]] = {field: [] for field in DraftField}
@@ -122,6 +115,9 @@ def build_draft_content(
         for rule in domain.rules
     }
     for session, facts, alerts in visits:
+        if responses:
+            for response in responses.get(session.id, ()):
+                fields[response.field].append(response)
         turns = {turn.index: turn for turn in session.turns}
         described = set()
         for index, fact in sorted(enumerate(facts), key=lambda entry: (
@@ -148,7 +144,7 @@ def build_draft_content(
                 continue
             pending.discard((*key, fact.period))
             confirmed.setdefault(key, []).append(evidence)
-            field = _field(fact)
+            field = draft_field(fact.domain, fact.item)
             fields[field].append(DraftSentence(
                 id=f"fact:{session.id}:{index}", field=field, text=text, fact_refs=[evidence],
             ))
@@ -177,7 +173,7 @@ def build_draft_content(
 
     for field, statements in fields.items():
         if not statements:
-            statements.append(DraftSentence(id=f"empty:{field}", field=field, text=_EMPTY_SECTION[field], fact_refs=[]))
+            statements.append(DraftSentence(id=f"empty:{field}", field=field, text="미기록", fact_refs=[]))
     return DraftContent(
         sentences=[sentence for statements in fields.values() for sentence in statements],
         inferences=inferences,

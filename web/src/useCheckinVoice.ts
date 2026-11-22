@@ -6,11 +6,11 @@ import { canAutoSendTranscript } from "./transcript";
 
 type Phase =
   | { kind: "ready" | "preparing" | "speaking" | "blocked" | "permission" | "listening" | "transcribing" | "paused" | "reporting-silence" }
-  | { kind: "recognized"; simulated: boolean; limited: boolean; needsReview: boolean }
+  | { kind: "recognized"; limited: boolean; needsReview: boolean }
   | { kind: "playback-error" | "capture-error"; message: string };
 type StopReason = "quiet" | "manual" | "limit";
 type Prompt = { key: string; text: string; preparedId?: string };
-type Recognized = { text: string; simulated: boolean; autoSendAllowed: boolean; audioKey?: string };
+type Recognized = { text: string; autoSendAllowed: boolean; audioKey?: string };
 type Candidate = {
   audioKey: string; controller: AbortController; promise: ReturnType<typeof transcribe>; allowPrepare: boolean;
 };
@@ -29,6 +29,7 @@ export function useCheckinVoice(prompt: Prompt | null, onTranscript: (result: Re
   const operationRef = useRef<AbortController | null>(null);
   const recordingRef = useRef<Recording | null>(null);
   const playbackRef = useRef<Promise<void> | null>(null);
+  const playbackControllerRef = useRef<AbortController | null>(null);
   const activeRef = useRef(false);
   const autoAttemptRef = useRef<string | null>(null);
   const requestedMicRef = useRef<string | null>(null);
@@ -36,6 +37,7 @@ export function useCheckinVoice(prompt: Prompt | null, onTranscript: (result: Re
   const timerRef = useRef<number | undefined>(undefined);
   const callbacksRef = useRef({ onTranscript, ...options });
   const candidateRef = useRef<Candidate | null>(null);
+  const [preview, setPreview] = useState<{ key: string; text: string } | null>(null);
   const retryRef = useRef<{ key: string; audio: RecordingAudio; reason: StopReason; speech: boolean } | null>(null);
   const [retryKey, setRetryKey] = useState<string | null>(null);
   callbacksRef.current = { onTranscript, ...options };
@@ -52,6 +54,7 @@ export function useCheckinVoice(prompt: Prompt | null, onTranscript: (result: Re
   const invalidateCandidate = useCallback(() => {
     candidateRef.current?.controller.abort();
     candidateRef.current = null;
+    setPreview(null);
     callbacksRef.current.onCandidateInvalidated?.();
   }, []);
 
@@ -66,6 +69,7 @@ export function useCheckinVoice(prompt: Prompt | null, onTranscript: (result: Re
     window.clearTimeout(timerRef.current);
     operationRef.current?.abort();
     operationRef.current = null;
+    playbackControllerRef.current = null;
     recordingRef.current?.cancel();
     recordingRef.current = null;
     audioRef.current?.pause();
@@ -79,8 +83,8 @@ export function useCheckinVoice(prompt: Prompt | null, onTranscript: (result: Re
   }, [options.continuous, options.canReply, cancelPrimed]);
 
   useEffect(() => {
-    if (!options.speculative || !options.enabled) invalidateCandidate();
-  }, [options.speculative, options.enabled, invalidateCandidate]);
+    if (!options.speculative) callbacksRef.current.onCandidateInvalidated?.();
+  }, [options.speculative]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -96,6 +100,7 @@ export function useCheckinVoice(prompt: Prompt | null, onTranscript: (result: Re
       return release;
     }
     operationRef.current = controller;
+    playbackControllerRef.current = controller;
     setPhase({ kind: "preparing" });
     const previousPlayback = playbackRef.current;
     async function speak(target: HTMLAudioElement, text: string) {
@@ -131,6 +136,7 @@ export function useCheckinVoice(prompt: Prompt | null, onTranscript: (result: Re
         }
       } finally {
         if (operationRef.current === controller) operationRef.current = null;
+        if (playbackControllerRef.current === controller) playbackControllerRef.current = null;
       }
     }
     playbackRef.current = speak(audio, promptText);
@@ -142,7 +148,7 @@ export function useCheckinVoice(prompt: Prompt | null, onTranscript: (result: Re
   }
 
   function prepareCandidate(snapshot: RecordingSnapshot) {
-    if (!available() || !callbacksRef.current.speculative) return;
+    if (!promptKey || !available()) return;
     if (candidateRef.current?.audioKey === snapshot.audioKey) return;
     invalidateCandidate();
     const controller = new AbortController();
@@ -152,9 +158,11 @@ export function useCheckinVoice(prompt: Prompt | null, onTranscript: (result: Re
     };
     candidateRef.current = candidate;
     void candidate.promise.then((result) => {
-      const text = result.text.trim();
-      if (candidateRef.current === candidate && candidate.allowPrepare && !controller.signal.aborted
-        && available() && callbacksRef.current.speculative && canAutoSendTranscript(result) && text && Array.from(text).length <= 500) {
+      const text = result.text;
+      if (candidateRef.current !== candidate || controller.signal.aborted || !available()) return;
+      setPreview({ key: promptKey, text });
+      if (candidate.allowPrepare && callbacksRef.current.speculative
+        && canAutoSendTranscript(result) && Array.from(text).length <= 500) {
         callbacksRef.current.onCandidateTranscript?.({ text, audioKey: candidate.audioKey });
       }
     }).catch(() => { /* A failed preview is surfaced only after actual endpoint completion. */ });
@@ -168,14 +176,12 @@ export function useCheckinVoice(prompt: Prompt | null, onTranscript: (result: Re
       if (!candidate) invalidateCandidate();
       const result = await (candidate?.promise ?? transcribe({ ...audio, signal: controller.signal }));
       if (controller.signal.aborted || !available()) return;
-      const text = result.text.trim();
-      if (!text) throw new Error("말씀을 알아듣지 못했어요. 다시 말씀하거나 글로 답해 주세요.");
-      const simulated = result.provider === "fake";
       const autoSendAllowed = canAutoSendTranscript(result) && reason !== "limit" && speech;
       retryRef.current = null; setRetryKey(null);
       if (candidateRef.current === candidate) candidateRef.current = null;
-      setSnapshot({ key: promptKey, phase: { kind: "recognized", simulated, limited: reason === "limit", needsReview: result.needsReview } });
-      callbacksRef.current.onTranscript({ text, simulated, autoSendAllowed, audioKey: autoSendAllowed ? audio.audioKey : undefined });
+      setPreview(null);
+      setSnapshot({ key: promptKey, phase: { kind: "recognized", limited: reason === "limit", needsReview: result.needsReview } });
+      callbacksRef.current.onTranscript({ text: result.text, autoSendAllowed, audioKey: autoSendAllowed ? audio.audioKey : undefined });
     } catch (error) {
       if (!controller.signal.aborted) {
         invalidateCandidate();
@@ -297,6 +303,16 @@ export function useCheckinVoice(prompt: Prompt | null, onTranscript: (result: Re
 
   return {
     audioRef, phase, idle, listen, release,
+    previewText: preview?.key === promptKey && options.enabled ? preview?.text ?? "" : "",
+    interruptAndListen: () => {
+      if (!promptKey || !available() || !playbackControllerRef.current
+        || playbackControllerRef.current !== operationRef.current) return;
+      playbackControllerRef.current.abort();
+      playbackControllerRef.current = null;
+      operationRef.current = null;
+      autoAttemptRef.current = promptKey;
+      void listen(true);
+    },
     requestMic: (key: string) => { requestedMicRef.current = key; },
     canRetryTranscription: phase.kind === "capture-error" && retryKey === promptKey && options.enabled && options.canReply,
     retryTranscription: async () => {

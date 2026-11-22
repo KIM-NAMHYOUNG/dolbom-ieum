@@ -6,6 +6,10 @@ from urllib.parse import urlsplit
 
 DEFAULT_TTS_MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
 DEFAULT_TTS_INSTRUCTIONS = "따뜻하고 차분한 목소리로, 한국어를 천천히 또박또박 읽어 주세요."
+LOCAL_STT_URL = "http://127.0.0.1:8179"
+LOCAL_TTS_URL = "http://127.0.0.1:8094/v1"
+LOCAL_TTS_MODEL = "supertonic-3"
+LOCAL_TTS_VOICE = "F3"
 
 
 def voice_base_url(value: str | None, variable: str) -> str:
@@ -64,6 +68,10 @@ class Settings:
     tts_response_format: str = "wav"
     tts_timeout_s: float = 20.0
 
+    @property
+    def streams_speech(self) -> bool:
+        return self.tts_provider == "openai_compat" and self.tts_response_format == "mp3"
+
     def __post_init__(self) -> None:
         if not self.dev_no_auth and not self.demo_passcode:
             raise ValueError("DEMO_PASSCODE is required unless DEV_NO_AUTH=1")
@@ -103,11 +111,16 @@ class Settings:
         draft_db_default = ".cache/dolbom-drafts-demo.db" if demo_records else ".cache/dolbom-drafts.db"
         session_db_default = ".cache/dolbom-sessions-demo.db" if demo_records else ".cache/dolbom-sessions.db"
         tts_speed = os.environ.get("TTS_SPEED")
+        tts_url = os.environ.get("TTS_BASE_URL", "").strip().rstrip("/") or LOCAL_TTS_URL
+        model, voice = {
+            LOCAL_TTS_URL: (LOCAL_TTS_MODEL, LOCAL_TTS_VOICE),
+            "http://127.0.0.1:8091/v1": ("windows-ko-KR", "ko-KR"),
+        }.get(tts_url, (DEFAULT_TTS_MODEL, "sohee"))
         return cls(
             demo_passcode=os.environ.get("DEMO_PASSCODE"),
             dev_no_auth=(os.environ.get("DEV_NO_AUTH") == "1") if dev_no_auth is None else dev_no_auth,
-            stt_provider=os.environ.get("STT_PROVIDER", "fake"),
-            tts_provider=os.environ.get("TTS_PROVIDER", "fake"),
+            stt_provider=os.environ.get("STT_PROVIDER", "whisper_cpp"),
+            tts_provider=os.environ.get("TTS_PROVIDER", "openai_compat"),
             openai_api_key=os.environ.get("OPENAI_API_KEY"),
             openai_stt_model=os.environ.get("OPENAI_STT_MODEL", "gpt-4o-transcribe"),
             openai_tts_model=os.environ.get("OPENAI_TTS_MODEL", "gpt-4o-mini-tts"),
@@ -126,13 +139,13 @@ class Settings:
             demo_records=demo_records,
             draft_db_path=Path(os.environ.get("DRAFT_DB_PATH") or draft_db_default),
             session_db_path=Path(os.environ.get("SESSION_DB_PATH") or session_db_default),
-            whisper_cpp_base_url=os.environ.get("WHISPER_CPP_BASE_URL", "").strip() or None,
+            whisper_cpp_base_url=os.environ.get("WHISPER_CPP_BASE_URL", "").strip() or LOCAL_STT_URL,
             whisper_cpp_api_key=os.environ.get("WHISPER_CPP_API_KEY") or None,
             stt_timeout_s=float(os.environ.get("STT_TIMEOUT_S", "15")),
-            tts_base_url=os.environ.get("TTS_BASE_URL", "").strip() or None,
+            tts_base_url=tts_url,
             tts_api_key=os.environ.get("TTS_API_KEY") or None,
-            tts_model=os.environ.get("TTS_MODEL", DEFAULT_TTS_MODEL).strip(),
-            tts_voice=os.environ.get("TTS_VOICE", "sohee").strip(),
+            tts_model=os.environ.get("TTS_MODEL", model).strip(),
+            tts_voice=os.environ.get("TTS_VOICE", voice).strip(),
             tts_language=os.environ.get("TTS_LANGUAGE", "Korean").strip() or None,
             tts_instructions=os.environ.get("TTS_INSTRUCTIONS", DEFAULT_TTS_INSTRUCTIONS).strip() or None,
             tts_speed=float(tts_speed) if tts_speed else None,

@@ -46,7 +46,7 @@ test("steady room tone after an answer reaches the endpoint", () => {
   p.feed(0.48, (i) => fan(i) + spoken(i));
   p.feed(2, fan);
   assert.deepEqual(p.events.filter((e) => ["candidate", "quiet"].includes(e.type))
-    .map((e) => [e.type, seconds(e.frame)]), [["candidate", 1.464], ["quiet", 2.76]]);
+    .map((e) => [e.type, seconds(e.frame)]), [["candidate", 1.28], ["quiet", 2.016]]);
 });
 
 test("a soft continuation after a pause invalidates the candidate and retains the prefix", () => {
@@ -77,6 +77,14 @@ test("room tone without speech reaches only the recording limit", () => {
   assert.equal(p.events[0].heardSpeech, false);
 });
 
+test("a change in fan volume after speech does not hold the microphone open", () => {
+  const p = capture();
+  p.feed(0.48, fan);
+  p.feed(0.32, (i) => spoken(i) + fan(i));
+  p.feed(1.12, tone(0.016, 125));
+  assert.equal(p.events.filter((event) => event.type === "quiet").length, 1);
+});
+
 test("speech starting on the first frame can end over steady low hum", () => {
   const p = capture();
   const hum = tone(0.003 * Math.SQRT2, 211);
@@ -84,7 +92,7 @@ test("speech starting on the first frame can end over steady low hum", () => {
   p.feed(0.4, (i) => pcm16(spoken(i) + hum(i)));
   p.feed(2, (i) => pcm16(hum(i)));
   const quiet = p.events.find((e) => e.type === "quiet");
-  assert.equal(seconds(quiet.frame), 2.2);
+  assert.equal(seconds(quiet.frame), 1.456);
   assert.deepEqual(p.snapshot().slice(0, 0.4 * sampleRate),
     Float32Array.from({ length: 0.4 * sampleRate }, (_, i) => pcm16(spoken(i) + hum(i))));
 });
@@ -134,6 +142,20 @@ test("changing soft syllables establish speech below the loud onset threshold", 
   assert.equal(p.events.filter((e) => e.type === "quiet").length, 1);
   assert.deepEqual(p.snapshot().slice(0, 3200),
     Float32Array.from({ length: 3200 }, (_, i) => 0.02 * stem(i)));
+});
+
+test("a single soft syllable yields an early transcript candidate and one matching final recording", () => {
+  const p = capture();
+  const stem = tone(0.006, 200);
+  const harmonic = tone(0.006, 800);
+  p.feed(0.048, (i) => stem(i) + 0.25 * harmonic(i));
+  p.feed(0.056, (i) => 2 * stem(i) + harmonic(i));
+  p.feed(0.36, () => 0);
+  assert.ok(p.events.some((event) => event.type === "candidate"));
+  const candidate = p.snapshot();
+  p.feed(0.75, () => 0);
+  assert.equal(p.events.filter((event) => event.type === "quiet").length, 1);
+  assert.deepEqual(p.snapshot(), candidate);
 });
 
 test("modulated hum, steady harmonics and fluctuating colored noise stay unvoiced", () => {

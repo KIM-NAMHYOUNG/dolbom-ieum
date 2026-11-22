@@ -5,6 +5,7 @@ export interface InterviewReviewRow {
   id: string;
   label: string;
   summary: string;
+  record_status: "recorded" | "unrecorded";
   question: Turn | null;
   answer: Turn | null;
   editable: boolean;
@@ -47,8 +48,16 @@ function turn(value: unknown, speaker: Turn["speaker"]): Turn | null {
 }
 function row(value: unknown): InterviewReviewRow {
   const r = record(value);
-  return { id: str(r.id), label: str(r.label), summary: str(r.summary), editable: bool(r.editable),
-    question: turn(r.question, "ai"), answer: turn(r.answer, "elder") };
+  const answer = turn(r.answer, "elder");
+  const summary = str(r.summary);
+  const editable = bool(r.editable);
+  // Older servers returned placeholder summaries and no per-item status.
+  const recorded = r.record_status === undefined
+    ? Boolean(answer?.text.trim() && summary.trim() && !["미기록", "확인 필요", "답변 미확인"].includes(summary.trim()))
+    : fromSet(r.record_status, ["recorded", "unrecorded"]) === "recorded";
+  return { id: str(r.id), label: str(r.label), summary: recorded ? summary : "미기록",
+    editable: r.record_status === undefined ? editable && recorded : editable, record_status: recorded ? "recorded" : "unrecorded",
+    question: turn(r.question, "ai"), answer };
 }
 function decodeReview(value: unknown, expectedId: string): InterviewReview {
   const data = record(value);

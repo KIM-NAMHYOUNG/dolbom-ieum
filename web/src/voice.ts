@@ -94,18 +94,21 @@ function prepareSilenceMonitor(onQuiet: () => void) {
           const samples = new Float32Array(analyser.fftSize);
           let soundStart: number | null = null;
           let lastSound = 0;
+          let noiseFloor = 0.003;
           function check(now: number) {
             if (context.state === "running") {
               analysed = true;
               analyser.getFloatTimeDomainData(samples);
               const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
-              if (rms >= 0.018) {
+              const threshold = Math.max(heardSpeech ? 0.0035 : 0.006, noiseFloor * (heardSpeech ? 1.5 : 2.4));
+              if (rms >= threshold) {
                 soundStart ??= now;
-                if (now - soundStart >= 120) heardSpeech = true;
+                if (now - soundStart >= 72) heardSpeech = true;
                 lastSound = now;
               } else {
+                noiseFloor += (rms - noiseFloor) * 0.08;
                 soundStart = null;
-                if (heardSpeech && now - lastSound >= 1800) { onQuiet(); return; }
+                if (heardSpeech && now - lastSound >= 1050) { onQuiet(); return; }
               }
             }
             frame = requestAnimationFrame(check);
@@ -161,7 +164,9 @@ export async function startRecording(options: RecordingOptions = {}, turnStart?:
   let stream: MediaStream;
   try {
     options.signal?.throwIfAborted();
-    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    });
     acquiredStream = stream;
   } catch (error) {
     options.signal?.removeEventListener("abort", abortSetup);
@@ -194,8 +199,7 @@ export async function startRecording(options: RecordingOptions = {}, turnStart?:
         if (typeof MediaRecorder === "undefined") throw error;
       }
     }
-    // Unsupported worklet/sample-rate/browser uses the existing recorder and
-    // 1.8-second endpoint. It never produces speculative snapshots.
+    // The recorder fallback waits for the same final pause as the PCM path.
     monitor ??= options.onQuiet ? prepareSilenceMonitor(options.onQuiet) : null;
     const mimeType = ["audio/webm;codecs=opus", "audio/mp4"].find((candidate) =>
       MediaRecorder.isTypeSupported(candidate),
@@ -284,7 +288,15 @@ export async function transcribe({
 }): Promise<Transcript> {
   const body = new FormData();
   body.append("audio", blob, filename);
-  return request({ path: "/api/voice/transcribe", method: "POST", body, signal, timeoutMs: 15_000, parse: parseTranscript });
+  return request({
+    path: "/api/voice/transcribe", method: "POST", body, signal, timeoutMs: 15_000, parse: parseTranscript,
+    errorMessages: {
+      400: "녹음된 소리가 없어요. 마이크를 확인하고 다시 말씀해 주세요.",
+      413: "녹음이 너무 길어요. 짧게 나누어 말씀해 주세요.",
+      502: "서버에서 녹음을 글로 옮기지 못했어요. 잠시 후 다시 시도해 주세요.",
+      503: "음성 인식 서버를 사용할 수 없어요. 담당자에게 연결 상태를 확인해 주세요.",
+    },
+  });
 }
 
 export async function synthesize({ text, preparedId, signal }: { text: string; preparedId?: string; signal: AbortSignal }) {
@@ -299,6 +311,10 @@ export async function synthesize({ text, preparedId, signal }: { text: string; p
   const ms = elapsed === null ? NaN : Number(elapsed);
   if (!Number.isInteger(ms) || ms < 0) {
     throw new Error("서버의 음성 재생 응답을 읽을 수 없습니다. 다시 눌러 주세요.");
+  }
+  if (response.headers.get("X-Provider") === "fake") {
+    await response.body?.cancel();
+    return { blob: null, ms };
   }
   return { blob: await response.blob(), ms };
 }

@@ -36,7 +36,7 @@ export type DraftField = "service_use" | "satisfaction" | "condition_change" | "
 export interface DraftPeriod { period_start: string; period_end: string }
 export interface DraftEvidence {
   session_id: string;
-  fact_index: number;
+  fact_index: number | null;
   turn_index: number;
   quote: string;
   turn_text: string;
@@ -202,16 +202,19 @@ function parseAlert(input: unknown): Alert {
 function parseDraftEvidence(input: unknown): DraftEvidence {
   const v = record(input);
   return {
-    session_id: string(v.session_id), fact_index: number(v.fact_index), turn_index: number(v.turn_index),
+    session_id: string(v.session_id), fact_index: nullable(v.fact_index ?? null, number), turn_index: number(v.turn_index),
     quote: string(v.quote), turn_text: string(v.turn_text), observed_on: string(v.observed_on),
   };
 }
 function parseDraftSentence(input: unknown): DraftSentence {
   const sentence = record(input);
-  return {
-    id: string(sentence.id), field: literal(sentence.field, ["service_use", "satisfaction", "condition_change", "plan_review", "overall_opinion"]),
-    text: string(sentence.text), fact_refs: array(sentence.fact_refs, parseDraftEvidence), edited: boolean(sentence.edited),
-  };
+  const id = string(sentence.id);
+  const field = literal(sentence.field, ["service_use", "satisfaction", "condition_change", "plan_review", "overall_opinion"]);
+  const refs = array(sentence.fact_refs, parseDraftEvidence);
+  const edited = boolean(sentence.edited);
+  const text = string(sentence.text);
+  // Saved drafts may carry the old stock sentence in a field that was never filled.
+  return { id, field, fact_refs: refs, edited, text: id === `empty:${field}` && !edited && !refs.length ? "미기록" : text };
 }
 function parseDraft(input: unknown): RecordDraft {
   const v = record(input);
@@ -343,7 +346,7 @@ async function send({ path, signal, body, method = "GET", errorMessages, useServ
   }
   return response;
 }
-export async function request<T>({ parse, ...options }: HttpRequest & { parse: (input: unknown) => T }): Promise<T> {
+export async function request<T>({ parse, ...options }: HttpRequest & { parse: (input: unknown, response: Response) => T }): Promise<T> {
   const caller = options.signal;
   const cancelled = () => caller?.reason === undefined ? new DOMException("The operation was aborted.", "AbortError") : caller.reason;
   if (caller?.aborted) throw cancelled();
@@ -371,7 +374,7 @@ export async function request<T>({ parse, ...options }: HttpRequest & { parse: (
     // Racing cancellation also releases the UI if a transport fails to honor abort.
     return await Promise.race([(async () => {
       const response = await send({ ...options, signal: controller.signal });
-      return parse(await response.json());
+      return parse(await response.json(), response);
     })(), cancellation]);
   } finally {
     clearTimeout(timer);
@@ -394,7 +397,14 @@ export const getQuestionBank = (signal?: AbortSignal) => request({ path: "/api/q
     };
   },
 });
-export const getClients = (signal?: AbortSignal) => request({ path: "/api/clients", signal, parse: (v) => array(v, parsePlan) });
+export let voicePlayback: "buffered" | "stream" | null = null;
+export const getClients = (signal?: AbortSignal) => request({
+  path: "/api/clients", signal, parse: (v, response) => {
+    const playback = response.headers.get("X-TTS-Playback");
+    voicePlayback = playback === "buffered" || playback === "stream" ? playback : null;
+    return array(v, parsePlan);
+  },
+});
 function parseClientPlan(input: unknown): { plan: SupportPlan; revision: number } {
   const v = record(input);
   return { plan: parsePlan(v.plan), revision: number(v.revision) };

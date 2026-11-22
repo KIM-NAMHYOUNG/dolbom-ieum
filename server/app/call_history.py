@@ -26,6 +26,8 @@ def _row(alias: str, client_id: str, call: CallRecord | None, record: SessionRec
          registry: Registry) -> HistoryRow:
     session = record.session if record else None
     state = session.state if session else call.status
+    if call and state == "queued" and call.scheduled_for is not None:
+        state = "scheduled"
     at = session.started_at if session else None
     if call and at is None:
         at = call.started_at or call.scheduled_for or call.created_at

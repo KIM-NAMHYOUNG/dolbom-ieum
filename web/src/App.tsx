@@ -2,13 +2,16 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import CheckinPage from "./CheckinPage";
 import { CareHome } from "./CareHome";
 import StaffPage from "./StaffPage";
+import ClientsPage from "./ClientsPage";
 import InterviewReportPage from "./InterviewReportPage";
-import CallReviewList from "./CallReviewList";
+import CallsPage from "./CallsPage";
+import RecordsPage from "./RecordsPage";
 import VoicePage from "./VoicePage";
 import WebCallPage from "./WebCallPage";
 import AppShell from "./AppShell";
 import { parseRoute } from "./route";
 import { hasDemoChanged } from "./api";
+import "./call-review-list.css";
 import "./entry.css";
 import "./review-navigation.css";
 import "./shell-surfaces.css";
@@ -17,7 +20,7 @@ export default function App() {
   const [route, setRoute] = useState(() => parseRoute(window.location.hash));
   const [demoChanged, setDemoChanged] = useState(hasDemoChanged);
   const booking = route.kind === "call" && route.view === "booking";
-  const inbox = route.kind === "calls" || route.kind === "records" || route.kind === "review";
+  const inbox = route.kind === "calls" || route.kind === "records" || route.kind === "review" || route.kind === "clients";
   const canvas = route.kind === "home" || route.kind === "call";
   useLayoutEffect(() => { window.scrollTo(0, 0); }, [route.kind, booking]);
   useEffect(() => {
@@ -41,10 +44,11 @@ export default function App() {
       case "home": return <CareHome />;
       case "checkin": return <CheckinPage key={route.clientId ?? "checkin"} initialClientId={route.clientId ?? undefined} />;
       case "call": return <WebCallPage key={route.clientId ?? "call"} initialClientId={route.clientId ?? undefined} view={route.view} />;
-      case "staff": return <StaffPage sessionId={route.sessionId} view={route.view} />;
-      case "calls":
-      case "records": return <CallReviewList recordsOnly={route.kind === "records"} clientId={route.clientId} from={route.kind} />;
-      case "review": return <CallReviewList recordsOnly={route.from === "records"} clientId={route.clientId} sessionId={route.sessionId} from={route.from} />;
+      case "staff": return <StaffPage sessionId={route.sessionId} />;
+      case "clients": return <ClientsPage clientId={route.clientId}/>;
+      case "calls": return <CallsPage clientId={route.clientId} callId={route.callId} sessionId={route.sessionId} filter={route.filter} day={route.day}/>;
+      case "records": return <RecordsPage clientId={route.clientId} sessionId={null} from="records" filter={route.filter} day={route.day}/>;
+      case "review": return <RecordsPage clientId={route.clientId} sessionId={route.sessionId} from={route.from} filter={route.filter} day={route.day} callFilter={route.callFilter} callDay={route.callDay} returnSessionId={route.returnSessionId}/>;
       case "report": return <InterviewReportPage key={route.sessionId} sessionId={route.sessionId} />;
       case "voice": return <VoicePage />;
       default: { const exhaustive: never = route; return exhaustive; }

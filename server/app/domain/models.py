@@ -211,6 +211,8 @@ class InterviewRow(Strict):
     question: Turn | None
     answer: Turn | None
     editable: bool
+    # Older approved snapshots predate the explicit classification.
+    record_status: Literal["recorded", "unrecorded"] | None = None
 
 
 class InterviewReview(Strict):
@@ -267,7 +269,7 @@ class Alert(Strict):
 
 class DraftEvidence(Strict):
     session_id: str
-    fact_index: int = Field(ge=0)
+    fact_index: int | None = Field(default=None, ge=0)
     turn_index: int = Field(ge=0)
     quote: str
     turn_text: str

@@ -35,7 +35,7 @@ DEV_NO_AUTH=1 make dev-server
 - LLM 없이 돈다. 질문은 `data/domains.yaml`의 문장을 그대로 쓴다.
 - 응급 감지와 담당자 화면은 그대로 쓸 수 있다.
 - 사실 추출은 건너뛰었다고 화면에 나온다.
-- 음성은 `fake` 공급자가 맡는다. 인식 결과는 항상 "테스트 음성입니다"이고 재생 소리는 0.3초 무음이다.
+- 음성은 로컬 인식 서버와 음성 합성 서버를 사용한다. Windows에서는 아래 실행기로 두 서버와 앱을 함께 시작할 수 있다.
 
 화면을 고치면서 바로 보려면 서버를 띄운 채로 다른 터미널에서 `make dev-web`을 실행하고 `http://localhost:5173`을 연다.
 
@@ -53,12 +53,24 @@ LLM이 붙으면 질문 앞에 짧은 공감 한마디가 붙고, 안부가 끝�
 
 ## 실제 음성으로 시험하기
 
-1. `.env.example`을 `.env`로 복사하고 `DEMO_PASSCODE`, `OPENAI_API_KEY`를 채운다. `STT_PROVIDER`와 `TTS_PROVIDER`는 `openai`로 바꾼다.
-2. 환경 변수를 읽고 서버를 띄운다.
+Windows에서는 위의 웹 빌드와 `uv sync`를 마친 뒤 다음 명령으로 음성 환경과 모델을 한 번 준비한다. 질문은 Supertonic-3의 한국어 F3 목소리로 이 컴퓨터에서 합성한다.
 
-```bash
-set -a && source .env && set +a && make dev-server
+```powershell
+uv venv --python 3.12 .cache/local-speech-env
+uv pip install --python .cache/local-speech-env/Scripts/python.exe faster-whisper fastapi uvicorn python-multipart pywin32 "supertonic==1.3.1" soundfile
+.\.cache\local-speech-env\Scripts\python.exe -c "from faster_whisper.utils import download_model; download_model('large-v3-turbo', output_dir='.cache/whisper-large-v3-turbo-ct2')"
+.\.cache\local-speech-env\Scripts\python.exe -c "from huggingface_hub import snapshot_download; snapshot_download('supertone-oss-archive/supertonic-3', revision='aafc6e32416a594460b32413efc49d7fe4ce6d46', local_dir='.cache/supertonic3', allow_patterns=['onnx/*','voice_styles/*.json','LICENSE*','README*'])"
 ```
+
+모델을 준비한 컴퓨터에서는 저장소 루트에서 아래 명령으로 실행한다. `http://127.0.0.1:8030/#/call`을 열고 통화에서 마이크 권한을 허용한다.
+
+```powershell
+.\tools\run_voice_demo.ps1 -SttModel large-v3-turbo
+```
+
+실행기는 faster-whisper 인식 서버(8179)와 Supertonic 합성 서버(8094)를 확인한다. 이미 실행 중인 서버는 그대로 사용한다. GPU용 CUDA와 cuDNN을 준비하지 않은 컴퓨터는 `-SttDevice cpu`를 추가한다. 음성 서버만 띄우려면 `-HelpersOnly`를 추가한다. Windows 한국어 음성 팩을 대신 사용하려면 `-TtsEngine windows`를 지정한다. 오류 로그는 `.cache/speech-포트번호.err.log`에서 확인한다. 고정된 인식 결과와 무음 WAV가 필요한 자동 테스트에서는 `STT_PROVIDER=fake`, `TTS_PROVIDER=fake`를 명시한다.
+
+Supertonic으로 처음 실행할 때 기본 질문과 고정 안내의 음성을 한 번 합성한다. 이후에는 `.cache/catalog-audio.sqlite3`에서 같은 목소리의 질문을 바로 재생한다. 질문을 추가하거나 수정하면 다음 실행 때 해당 문장만 준비한다.
 
 태블릿의 브라우저는 HTTPS 주소에서만 마이크를 허락한다. 그래서 태블릿 시험은 배포 주소에서 한다. `localhost`는 같은 컴퓨터에서만 예외다.
 

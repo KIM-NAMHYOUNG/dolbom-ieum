@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { apiErrorMessage, apiErrorStatus, createClient, getClientPlan, saveClientPlan } from "./api";
 import type { DomainSpec, SupportPlan } from "./api";
+import { Icon } from "./icons";
 import "./client-plan.css";
+import "./client-actions.css";
 
 const weekdays = [
   ["monday", "월"], ["tuesday", "화"], ["wednesday", "수"], ["thursday", "목"],
@@ -26,32 +28,39 @@ function normalized(plan: SupportPlan): SupportPlan {
   };
 }
 
-export default function ClientPlanPanel({ clientId, domains, onSaved }: {
+export default function ClientPlanPanel({ clientId, domains, onSaved, dialogMode, onDismiss }: {
   clientId: string | null;
   domains: DomainSpec[];
   onSaved: (plan: SupportPlan, created: boolean) => void;
+  dialogMode?: "new" | "edit";
+  onDismiss?: () => void;
 }) {
-  const [form, setForm] = useState<SupportPlan | null>(null);
-  const [base, setBase] = useState<SupportPlan | null>(null);
+  const [form, setForm] = useState<SupportPlan | null>(() => dialogMode === "new" ? emptyPlan() : null);
+  const [base, setBase] = useState<SupportPlan | null>(form);
   const [revision, setRevision] = useState<number | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(dialogMode === "new");
   const [busy, setBusy] = useState<"load" | "save" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const [conflict, setConflict] = useState(false);
   const [discardAction, setDiscardAction] = useState<"close" | "new" | "load" | null>(null);
   const controller = useRef<AbortController | null>(null);
-  const dirty = form !== null && (creating || JSON.stringify(form) !== JSON.stringify(base));
+  const dialog = useRef<HTMLDialogElement>(null);
+  const discardPrompt = useRef<HTMLDivElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+  const dirty = form !== null && JSON.stringify(form) !== JSON.stringify(base);
 
   useEffect(() => () => controller.current?.abort(), []);
+  useEffect(() => { if (discardAction) discardPrompt.current?.focus(); }, [discardAction]);
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
     if (dirty) window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  async function load() {
-    if (!clientId || busy) return;
+  const load = useCallback(async () => {
+    if (!clientId) return;
     const request = new AbortController();
     controller.current?.abort();
     controller.current = request;
@@ -65,17 +74,34 @@ export default function ClientPlanPanel({ clientId, domains, onSaved }: {
     } finally {
       if (!request.signal.aborted) setBusy(null);
     }
-  }
+  }, [clientId]);
+  useEffect(() => {
+    if (!dialogMode) return;
+    const element = dialog.current;
+    element?.showModal();
+    if (dialogMode === "edit") void load();
+    return () => { element?.close(); };
+  }, [dialogMode, load]);
   function beginNew() {
-    setForm(emptyPlan()); setBase(null); setRevision(null); setCreating(true);
+    const blank = emptyPlan();
+    setForm(blank); setBase(blank); setRevision(null); setCreating(true);
     setError(null); setNotice(""); setConflict(false); setDiscardAction(null);
   }
   function close() {
+    if (dialogMode) {
+      dialog.current?.close();
+      onDismiss?.();
+      return;
+    }
     setForm(null); setBase(null); setRevision(null); setCreating(false); setConflict(false);
     setError(null); setDiscardAction(null);
   }
   function requestAction(action: "close" | "new" | "load") {
-    if (dirty) { setDiscardAction(action); return; }
+    if (dirty) {
+      if (!discardAction && document.activeElement instanceof HTMLElement) returnFocus.current = document.activeElement;
+      setDiscardAction(action);
+      return;
+    }
     if (action === "close") close();
     else if (action === "new") beginNew();
     else void load();
@@ -122,25 +148,30 @@ export default function ClientPlanPanel({ clientId, domains, onSaved }: {
     }
   }
 
-  return <section className="client-plan-editor" aria-label="대상자와 지원계획 관리">
-    <h2>대상자·지원계획 관리</h2>
+  const content = <>
+    {dialogMode ? <header className="client-dialog-head">
+      <h2 id={titleId}>{dialogMode === "new" ? "새 모의 대상자 등록" : "지원계획 수정"}</h2>
+      <button className="client-dialog-close" type="button" disabled={busy === "save"} aria-label="닫기"
+        onClick={() => requestAction("close")}><Icon name="close" size={18} /></button>
+    </header> : <h2>대상자·지원계획 관리</h2>}
     <p className="helper">모의 시연용이에요. 실제 이름, 주소, 연락처 등 개인정보를 입력하지 마세요.</p>
-    <div className="client-plan-actions">
+    {!dialogMode && <div className="client-plan-actions">
       <button type="button" className="secondary" disabled={busy !== null} onClick={() => requestAction("new")}>새 모의 대상자 등록</button>
       {clientId && <button type="button" className="secondary" disabled={busy !== null} onClick={() => requestAction("load")}>현재 대상자 지원계획 수정</button>}
-    </div>
+    </div>}
     {notice && <p role="status">{notice}</p>}
     {error && <p role="alert">{error}</p>}
+    {dialogMode === "edit" && error && !form && <button className="secondary" type="button" disabled={busy !== null} onClick={() => void load()}>최신 계획 다시 불러오기</button>}
     {busy && <p role="status">{busy === "load" ? "최신 계획을 불러오고 있어요…" : "계획을 저장하고 있어요…"}</p>}
-    {discardAction && <div className="client-plan-confirm" role="group" aria-label="입력 내용 버리기 확인">
+    {discardAction && <div className="client-plan-confirm" role="group" aria-label="입력 내용 버리기 확인" tabIndex={-1} ref={discardPrompt}>
       <p>저장하지 않은 입력이 있어요. 내용을 버리고 계속할까요?</p>
       <div className="client-plan-actions">
         <button className="secondary" type="button" onClick={discard}>입력 버리고 계속</button>
-        <button className="secondary" type="button" onClick={() => setDiscardAction(null)}>계속 편집</button>
+        <button className="secondary" type="button" onClick={() => { setDiscardAction(null); returnFocus.current?.focus(); }}>계속 편집</button>
       </div>
     </div>}
     {form && <form onSubmit={(event) => void save(event)}>
-      <h3>{creating ? "새 모의 대상자" : `${form.client.alias} 지원계획 · 버전 ${revision}`}</h3>
+      {(!dialogMode || !creating) && <h3>{creating ? "새 모의 대상자" : `${form.client.alias} 지원계획 · 버전 ${revision}`}</h3>}
       {conflict && <div className="client-plan-confirm">
         <p role="alert">서버에 더 최신 계획이 있어요. 입력은 그대로 보관했어요. 내용을 따로 확인한 뒤 최신 계획을 다시 불러와 주세요.</p>
         <button type="button" className="secondary" disabled={busy !== null} onClick={() => requestAction("load")}>최신 계획 다시 불러오기</button>
@@ -190,10 +221,14 @@ export default function ClientPlanPanel({ clientId, domains, onSaved }: {
         <div className="client-plan-choices">{weekdays.map(([id, label]) => <label key={id}><input type="checkbox" checked={form.checkin_weekdays.includes(id)} onChange={() => toggle("checkin_weekdays", id)} />{label}요일</label>)}</div>
         <p className="helper">요일을 비우면 예정 목록에 표시하지 않아요. 자동 전화나 알림을 보내지는 않아요.</p>
       </fieldset>
-      <div className="client-plan-actions">
+      <div className="client-plan-actions client-plan-footer">
         <button type="submit" className="secondary" disabled={busy !== null || conflict || !dirty}>{creating ? "모의 대상자 등록하기" : "계획 저장하기"}</button>
         <button type="button" className="secondary" disabled={busy !== null} onClick={() => requestAction("close")}>편집 닫기</button>
       </div>
     </form>}
-  </section>;
+  </>;
+  return dialogMode
+    ? <dialog ref={dialog} className="client-action-section client-plan-editor client-plan-dialog" aria-labelledby={titleId}
+        onCancel={event => { event.preventDefault(); if (busy !== "save") requestAction("close"); }}>{content}</dialog>
+    : <section className="client-action-section client-plan-editor" aria-label="대상자와 지원계획 관리">{content}</section>;
 }

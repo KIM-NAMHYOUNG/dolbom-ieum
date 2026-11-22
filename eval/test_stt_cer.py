@@ -30,7 +30,6 @@ def test_fake_provider_cli_writes_report(tmp_path):
     evaluation = tmp_path / "eval"
     audio = evaluation / "stt" / "audio"
     audio.mkdir(parents=True)
-    (tmp_path / "server").symlink_to(root / "server", target_is_directory=True)
     shutil.copy(root / "eval" / "stt_cer.py", evaluation / "stt_cer.py")
     (audio / "hello.wav").write_bytes(b"voice")
     (audio.parent / "manifest.csv").write_text(
@@ -38,12 +37,12 @@ def test_fake_provider_cli_writes_report(tmp_path):
     )
     result = subprocess.run(
         [sys.executable, str(evaluation / "stt_cer.py"), "--providers", "fake"],
-        env={**os.environ, "DEV_NO_AUTH": "1"},
+        env={**os.environ, "DEV_NO_AUTH": "1", "PYTHONPATH": str(root / "server")},
         capture_output=True,
         text=True,
         check=True,
     )
-    assert result.stdout == "Wrote eval/stt/report.md\n"
+    assert result.stdout == f"Wrote {Path('eval/stt/report.md')}\n"
     report = (audio.parent / "report.md").read_text(encoding="utf-8")
     assert re.fullmatch(
         r"\| File \| Provider \| CER \| ms \|\n"

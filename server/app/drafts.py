@@ -5,11 +5,12 @@ from datetime import date, datetime
 import hashlib
 import json
 
-from app.domain.drafting import build_draft_content, observation_date
-from app.domain.models import DraftStatus, RecordDraft
+from app.domain.drafting import build_draft_content, draft_field, observation_date
+from app.domain.models import Certainty, DraftEvidence, DraftSentence, DraftStatus, ObservationPeriod, RecordDraft
 from app.domain.registry import Registry
 from app.draft_store import DraftStore
-from app.store import Store
+from app.facts.interview_answers import question_responses
+from app.store import SessionRecord, Store
 
 
 class DraftNotFound(Exception):
@@ -61,12 +62,43 @@ class DraftService:
         if existing is not None:
             return existing
         with self.store.lock:
-            fingerprint, visits, _, _ = self._source_locked(client_id, start, end)
-        return self.drafts.create(self._compose(client_id, start, end, fingerprint, visits))
+            fingerprint, visits, responses, _, _ = self._source_locked(client_id, start, end)
+        return self.drafts.create(self._compose(client_id, start, end, fingerprint, visits, responses))
+
+    def _reported_answers(self, record: SessionRecord) -> list[DraftSentence]:
+        visit = record.session
+        sentences = []
+        reviewed = {review.fact_index for review in record.fact_reviews}
+        superseded = {(review.original.domain, review.original.item, review.original.evidence_turn)
+                      for review in record.fact_reviews}
+        for entry, question, answer, text in question_responses(record, self.registry):
+            if answer is None or text is None or entry.period == ObservationPeriod.EARLIER:
+                continue
+            domain = self.registry[entry.domain]
+            item = entry.item or domain.question_items.get(entry.question)
+            if item is None or not any(spec.key == item for spec in domain.items):
+                continue
+            if (entry.domain, item, answer.index) in superseded:
+                continue
+            related = [(index, fact) for index, fact in enumerate(record.facts)
+                       if fact.domain == entry.domain and fact.item == item and fact.evidence_turn in (None, answer.index)]
+            if any(index in reviewed or fact.certainty != Certainty.UNCONFIRMED or fact.period == ObservationPeriod.EARLIER
+                   for index, fact in related):
+                continue
+            if record.rejected_facts and not related:
+                # Older sessions retain a rejection count, but cannot identify which omitted item was rejected.
+                continue
+            source = DraftEvidence(session_id=visit.id, turn_index=answer.index, quote=text, turn_text=answer.text,
+                                   observed_on=observation_date(answer.at or visit.ended_at))
+            sentences.append(DraftSentence(id=f"turn:{visit.id}:{question.index}:{entry.domain}:{item}",
+                                           field=draft_field(entry.domain, item), text=f"{question.text}\n“{text}”",
+                                           fact_refs=[source]))
+        return sentences
 
     def _source_locked(self, client_id: str, start: date, end: date):
         visits = []
         sources = []
+        responses = {}
         pending, failed = [], []
         for record in self.store.sessions.values():
             visit = record.session
@@ -74,13 +106,19 @@ class DraftService:
                 continue
             if start <= observation_date(visit.ended_at) <= end:
                 alerts = [self.store.alerts[alert_id] for alert_id in record.alert_ids]
-                sources.append({
+                source = {
                     "session": visit.model_dump(mode="json"), "extraction": record.extraction,
                     "facts": [fact.model_dump(mode="json") for fact in record.facts],
                     "alerts": [alert.model_dump(mode="json", exclude={"status"}) for alert in alerts],
-                })
-                if record.extraction == "done":
-                    visits.append((visit, list(record.facts), alerts))
+                }
+                sources.append(source)
+                if record.extraction == "done" or (record.extraction == "skipped" and not record.facts):
+                    reported = self._reported_answers(record)
+                    if reported:
+                        responses[visit.id] = reported
+                        source["reported_answers"] = [row.model_dump(mode="json") for row in reported]
+                    if reported or record.extraction == "done":
+                        visits.append((visit, list(record.facts), alerts))
                 elif record.extraction == "pending":
                     pending.append(visit.id)
                 elif record.extraction == "failed":
@@ -90,12 +128,12 @@ class DraftService:
             {"form_version": 2, "visits": sources}, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
         ).encode("utf-8")).hexdigest()
         visits.sort(key=lambda visit: (visit[0].ended_at, visit[0].id))
-        return fingerprint, visits, pending, failed
+        return fingerprint, visits, responses, pending, failed
 
-    def _compose(self, client_id, start, end, fingerprint, visits) -> RecordDraft:
-        if not any(facts for _, facts, _ in visits):
-            raise InvalidDraftRequest("이 기간에 정리된 안부 사실이 없어요. 기간을 다시 선택해 주세요.")
-        content = build_draft_content(self.registry, visits)
+    def _compose(self, client_id, start, end, fingerprint, visits, responses) -> RecordDraft:
+        if not responses and not any(facts for _, facts, _ in visits):
+            raise InvalidDraftRequest("이 기간에 기록할 수 있는 안부 답변이 없어요. 기간을 다시 선택해 주세요.")
+        content = build_draft_content(self.registry, visits, responses)
         now = self.clock()
         return RecordDraft(
             id=self.new_id(), client_id=client_id, period_start=start, period_end=end,
@@ -108,7 +146,7 @@ class DraftService:
         draft = self.get(draft_id)
         self._require_client(draft.client_id)
         with self.store.lock:
-            fingerprint, visits, pending, failed = self._source_locked(
+            fingerprint, visits, _, pending, failed = self._source_locked(
                 draft.client_id, draft.period_start, draft.period_end,
             )
         return {
@@ -122,12 +160,12 @@ class DraftService:
         source = self.get_revision(draft_id, revision)
         self._require_client(source.client_id)
         with self.store.lock:
-            fingerprint, visits, pending, failed = self._source_locked(
+            fingerprint, visits, responses, pending, failed = self._source_locked(
                 source.client_id, source.period_start, source.period_end,
             )
             if pending or failed:
                 raise DraftConflict("선택한 기간에 정리가 끝나지 않은 안부가 있어요. 먼저 안부를 정리해 주세요.")
-            candidate = self._compose(source.client_id, source.period_start, source.period_end, fingerprint, visits)
+            candidate = self._compose(source.client_id, source.period_start, source.period_end, fingerprint, visits, responses)
             updated = self.drafts.fork(source, candidate)
         if updated is None:
             raise DraftConflict("기록이 바뀌었어요. 같은 기간의 최신 기록을 다시 열어 주세요.")
@@ -165,7 +203,7 @@ class DraftService:
             return draft
         self._require_revision(draft, revision)
         with self.store.lock:
-            fingerprint, _, pending, failed = self._source_locked(
+            fingerprint, _, _, pending, failed = self._source_locked(
                 draft.client_id, draft.period_start, draft.period_end,
             )
             if pending or failed:

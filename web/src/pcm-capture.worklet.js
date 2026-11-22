@@ -68,7 +68,7 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
   }
 
   observeSoftVoice(rms, shape, size) {
-    if (rms < 0.0035 || shape < 0.025 || shape > 0.8 ||
+    if (rms < 0.0025 || shape < 0.025 || shape > 0.8 ||
       this.isHum(this.frames - size, this.frames) || !this.hasVoicing()) return;
     let run = this.voicedRun;
     if (!run || this.frames - run.last > sampleRate * 0.10 || this.frames - run.start > sampleRate * 0.45) {
@@ -81,7 +81,9 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
     run.maxRms = Math.max(run.maxRms, rms);
     run.minShape = Math.min(run.minShape, shape);
     run.maxShape = Math.max(run.maxShape, shape);
-    if (run.frames >= sampleRate * 0.16 && run.maxRms > 2 * run.minRms &&
+    // Even a one-syllable reply can have only 70–100 ms of voiced audio.
+    // Require both a changing envelope and harmonics to distinguish it from hum.
+    if (run.frames >= sampleRate * 0.072 && run.maxRms > 2 * run.minRms &&
       run.maxShape > run.minShape + 0.05) {
       this.heardSpeech = true;
       this.inLeadIn = false;
@@ -93,7 +95,7 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
     if (rms >= 0.018) this.inLeadIn = false;
     const lead = this.inLeadIn;
     const probe = this.roomProbe;
-    if (!lead && (this.room || !this.heardSpeech || rms < 0.0015 || rms >= 0.009)) {
+    if (!lead && (!this.heardSpeech || rms < 0.0015 || rms >= 0.018 || this.matchesRoom(rms, shape, size))) {
       if (probe.frames) this.resetProbe();
       return;
     }
@@ -117,7 +119,7 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
     if ((lead || hum || hiss) && mean >= 0.0015 && deviation <= mean * 0.18 &&
       probe.maxShape - probe.minShape <= 0.45) {
       this.room = {
-        maxRms: Math.min(0.016, mean + Math.max(mean * 0.20, 5 * deviation)),
+        maxRms: Math.min(0.024, mean + Math.max(mean * 0.20, 5 * deviation)),
         minShape: probe.minShape - 0.08, maxShape: probe.maxShape + 0.08,
         hum,
       };
@@ -126,6 +128,12 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
       this.room = null;
     }
     this.resetProbe();
+  }
+
+  matchesRoom(rms, shape, size) {
+    return this.room && rms <= this.room.maxRms &&
+      shape >= this.room.minShape && shape <= this.room.maxShape &&
+      (!this.room.hum || this.isHum(this.frames - size, this.frames));
   }
 
   process(inputs, outputs) {
@@ -150,9 +158,7 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
     // A soft voice with a different shape still invalidates a pending result.
     const shape = energy ? Math.sqrt(differenceEnergy / energy) : 0;
     this.observeRoom(rms, shape, size);
-    const roomTone = this.room && rms <= this.room.maxRms &&
-      shape >= this.room.minShape && shape <= this.room.maxShape &&
-      (!this.room.hum || this.isHum(this.frames - size, this.frames));
+    const roomTone = this.matchesRoom(rms, shape, size);
     if (rms >= 0.002 && !roomTone) {
       this.lastAudible = this.frames;
       this.version++;
@@ -186,13 +192,14 @@ class PcmCaptureProcessor extends AudioWorkletProcessor {
       this.port.postMessage({ type: "limit" });
       return true;
     }
-    if (this.heardSpeech && !this.candidate && this.frames - this.lastSound >= sampleRate * 0.5
-      && this.frames - this.lastAudible >= sampleRate * 0.5) {
+    const quietFrames = this.frames - Math.max(this.lastSound, this.lastAudible);
+    // Start transcribing during a pause. A new word invalidates the preview
+    // and joins the same recording until a full response boundary is reached.
+    if (this.heardSpeech && !this.candidate && quietFrames >= sampleRate * 0.32) {
       this.candidate = true;
       this.port.postMessage({ type: "candidate", version: this.version });
     }
-    if (this.heardSpeech && !this.quietSent && this.frames - this.lastSound >= sampleRate * 1.8
-      && this.frames - this.lastAudible >= sampleRate * 1.8) {
+    if (this.heardSpeech && !this.quietSent && quietFrames >= sampleRate * 1.05) {
       this.quietSent = true;
       // Commit the endpoint on the audio thread, before notifying a potentially
       // busy UI thread. A later word must never enter an already-ended buffer.

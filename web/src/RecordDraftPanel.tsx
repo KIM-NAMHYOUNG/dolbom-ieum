@@ -69,9 +69,12 @@ function RecordChecklist({ record, edits, pending, onEdit }: {
     <ul className="record-checklist" aria-label="기록 체크리스트">
       {fields.map(({ id, label }) => {
         const sentences = record.sentences.filter((sentence) => sentence.field === id);
-        const linked = sentences.filter((sentence) => sentence.fact_refs.some(matchesDraftQuote)).length;
         const needsCheck = sentences.some((sentence) => sentence.fact_refs.some((ref) => !matchesDraftQuote(ref)));
-        const status = needsCheck ? "근거 연결 확인 필요" : linked ? `발화 연결 · ${linked}문장` : "연결된 발화 없음";
+        const recorded = sentences.some(sentence => {
+          const text = (edits?.[sentence.id] ?? sentence.text).trim();
+          return text !== "" && text !== "미기록";
+        });
+        const status = recorded ? "기록됨" : "미기록";
         const entries = sentences.map((sentence, index) => {
           const dates = sentence.fact_refs.map(sourceDate);
           return { sentence, index, date: dates.reduce((newest, day) => day > newest ? day : newest, ""),
@@ -82,12 +85,13 @@ function RecordChecklist({ record, edits, pending, onEdit }: {
         return <li className="record-checklist-row" key={id}>
           <div className="record-checklist-label">
             <h4>{label}</h4>
-            <span className={linked && !needsCheck ? "record-field-status has-evidence" : "record-field-status"}>
-              <span aria-hidden="true">{needsCheck ? "!" : linked ? "✓" : "–"}</span>{status}
+            <span className={recorded ? "record-field-status has-evidence" : "record-field-status"}>
+              <span aria-hidden="true">{recorded ? "✓" : "–"}</span>{status}
             </span>
+            {needsCheck && <small>근거 연결 확인 필요</small>}
           </div>
           <div className="record-checklist-content">
-            {sentences.length === 0 && <p className="helper">기록된 내용이 없어요.</p>}
+            {sentences.length === 0 && <p className="helper">미기록</p>}
             {edits === null && remaining.length > 0 && first.date && <small className="record-preview-date">
               {entries.every((entry) => entry.allDated) ? "최근 근거일" : "근거 날짜"} <time dateTime={first.date}>{first.date}</time>
             </small>}

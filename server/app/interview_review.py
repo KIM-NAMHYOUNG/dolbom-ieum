@@ -9,13 +9,12 @@ from pydantic import Field, StringConstraints
 
 from app.api import invoke
 from app.dialogue.service import CheckinService
-from app.domain.answers import conversation_intent, is_instruction_answer
 from app.domain.drafting import format_fact_value
 from app.domain.models import (
     Certainty, DraftStatus, InterviewReview, InterviewRow, ObservationPeriod, SessionState, Speaker, Strict,
 )
 from app.domain.registry import Registry
-from app.facts.extract import legacy_questions
+from app.facts.interview_answers import answer_summary, question_responses
 from app.store import SessionRecord
 
 router = APIRouter(prefix="/api", tags=["interview review"])
@@ -61,11 +60,26 @@ def _digest(value) -> str:
 def _source_rows(record: SessionRecord, registry: Registry) -> list[InterviewRow]:
     session = record.session
     turns = {turn.index: turn for turn in session.turns}
-    asked = record.asked_items or legacy_questions(registry, session)
+    responses = {question.index: (entry, question, answer, summary)
+                 for entry, question, answer, summary in question_responses(record, registry)}
     catalog = {(domain.id, item.key): item for domain in registry.values() for item in domain.items}
-    rows: dict[str, InterviewRow] = {}
+    rows = {}
     linked = set()
-    asked_keys = {(item.domain, item.item) for item in asked.values()}
+    asked_keys = {(entry.domain, entry.item) for entry, _, _, _ in responses.values()}
+    edits = record.interview_review.summaries if record.interview_review else {}
+
+    def add(key, row_id, summary, question=None, answer=None):
+        editable = summary is not None
+        if answer is not None and row_id in edits:
+            summary = edits[row_id]
+            editable = True
+        recorded = bool(summary and summary != "미기록")
+        item = catalog[key]
+        rows[row_id] = (key, InterviewRow(
+            id=row_id, label=_REVIEW_LABELS.get(item.key, item.label), summary=summary if recorded else "미기록",
+            record_status="recorded" if recorded else "unrecorded", question=question, answer=answer, editable=editable,
+        ))
+
     for fact in record.facts:
         key = (fact.domain, fact.item)
         item = catalog.get(key)
@@ -81,8 +95,11 @@ def _source_rows(record: SessionRecord, registry: Registry) -> list[InterviewRow
         question = turns.get(answer.index - 1) if answer else None
         if question is not None and question.speaker != Speaker.AI:
             question = None
-        summary = "확인 필요"
-        if answer and fact.value is not None and fact.certainty != Certainty.UNCONFIRMED:
+        response = responses.get(question.index) if question else None
+        direct = response is not None and (response[0].domain, response[0].item) == key
+        raw = response[3] if direct else answer_summary(answer, "")
+        summary = None
+        if raw and fact.value is not None and fact.certainty != Certainty.UNCONFIRMED:
             if type(fact.value) is bool and item.key in _BOOL_SUMMARIES:
                 positive, negative = _BOOL_SUMMARIES[item.key]
                 summary = positive if fact.value else negative
@@ -92,41 +109,57 @@ def _source_rows(record: SessionRecord, registry: Registry) -> list[InterviewRow
                 summary += " (추정)"
             if fact.period == ObservationPeriod.EARLIER:
                 summary = "과거 상태 · " + summary
+        elif direct:
+            # Uncoded remarks can still describe part of the answer to this particular question.
+            summary = raw
         if question is not None:
             linked.add((key, question.index))
         # A corrected or re-extracted fact must never inherit an edit to a different observation.
         row_id = "f-" + _digest(fact.model_dump(mode="json"))
-        rows[row_id] = InterviewRow(id=row_id, label=_REVIEW_LABELS.get(item.key, item.label), summary=summary,
-                                    question=question, answer=answer, editable=answer is not None)
+        add(key, row_id, summary, question, answer)
 
-    for index, entry in sorted(asked.items()):
+    for index, (entry, question, answer, summary) in responses.items():
         key = (entry.domain, entry.item)
-        item, question = catalog.get(key), turns.get(index)
-        if item is None or question is None or question.speaker != Speaker.AI or (key, index) in linked:
+        if key not in catalog or (key, index) in linked:
             continue
-        answer = turns.get(index + 1)
-        if (answer is None or answer.speaker != Speaker.ELDER or conversation_intent(answer.text)
-                or is_instruction_answer(answer.text)):
-            answer = None
         # Without a structured fact, only repeat the person's own words; do not interpret them.
         row_id = f"q-{index}-{entry.domain.value}-{entry.item}"
-        rows[row_id] = InterviewRow(id=row_id, label=_REVIEW_LABELS.get(item.key, item.label),
-                                    summary=answer.text if answer else "답변 미확인",
-                                    question=question, answer=answer, editable=answer is not None)
-    return sorted(rows.values(), key=lambda r: (r.answer or r.question).index
+        add(key, row_id, summary, question, answer)
+
+    seen = {key for key, _ in rows.values()}
+    for entry in record.agenda:
+        domain = registry[entry.domain]
+        # Some saved agendas contain only the question, from before item IDs were persisted.
+        key = (entry.domain, entry.item or domain.question_items.get(entry.question))
+        if key in catalog and key not in seen:
+            add(key, f"p-{key[0].value}-{key[1]}", None)
+            seen.add(key)
+
+    # Reprompts and clarifications are one checklist item. Show a missing row only
+    # when no attempt yielded information, preferring its latest actual reply as evidence.
+    # A reviewer can also explicitly clear a supported summary and later restore it.
+    # Retain such edited rows across subsequent saves just like other staff wording.
+    supported = {key for key, row in rows.values() if row.editable}
+    missing = {}
+    for key, row in rows.values():
+        if key not in supported and (key not in missing or row.answer is not None):
+            missing[key] = row
+    result = [row for _, row in rows.values() if row.editable] + list(missing.values())
+    return sorted(result, key=lambda r: (r.answer or r.question).index
                   if (r.answer or r.question) else float("inf"))
 
 
 def _read_only_reason(record: SessionRecord, rows: list[InterviewRow]) -> str | None:
     if record.interview_review and record.interview_review.status == DraftStatus.APPROVED:
         return "승인된 면담 기록입니다."
-    if record.session.state == SessionState.NO_ANSWER:
+    answered = any(row.answer is not None for row in rows)
+    if record.session.state == SessionState.NO_ANSWER and not answered:
         return "응답이 없어 검토할 면담 내용이 없습니다."
-    if record.session.state not in (SessionState.COMPLETED, SessionState.ESCALATED):
+    if record.session.state not in (SessionState.COMPLETED, SessionState.ESCALATED, SessionState.NO_ANSWER):
         return "통화가 끝난 뒤 면담 기록을 검토할 수 있습니다."
     if record.extraction == "pending" or record.extracting:
         return "통화 내용을 정리하고 있습니다. 잠시 후 다시 확인해 주세요."
-    if not any(row.answer is not None for row in rows):
+    if not answered:
         return "이 통화에는 면담 항목에 연결된 답변이 없습니다."
     return None
 
@@ -134,20 +167,28 @@ def _read_only_reason(record: SessionRecord, rows: list[InterviewRow]) -> str | 
 def list_review_status(record: SessionRecord, registry: Registry) -> Literal["pending", "draft", "approved"] | None:
     if record.interview_review:
         return record.interview_review.status.value
-    if record.session.state not in (SessionState.COMPLETED, SessionState.ESCALATED):
+    if record.session.state not in (SessionState.COMPLETED, SessionState.ESCALATED, SessionState.NO_ANSWER):
         return None
     return "pending" if _read_only_reason(record, _source_rows(record, registry)) is None else None
+
+
+def _approved_row(row: InterviewRow) -> InterviewRow:
+    if row.record_status is not None:
+        return row
+    # Interpret the frozen wording/evidence only; later re-extraction cannot change an approval.
+    recorded = row.answer is not None and row.summary not in {"", "미기록", "확인 필요", "답변 미확인"}
+    if recorded and row.summary == row.answer.text:
+        recorded = answer_summary(row.answer, row.question.text if row.question else "") is not None
+    return row.model_copy(update={"record_status": "recorded" if recorded else "unrecorded",
+                                  "summary": row.summary if recorded else "미기록"})
 
 
 def _view(checkin: CheckinService, record: SessionRecord, channel):
     saved = record.interview_review
     if saved and saved.approved_rows is not None:
-        rows = saved.approved_rows
+        rows = [_approved_row(row) for row in saved.approved_rows]
     else:
         rows = _source_rows(record, checkin.registry)
-        if saved:
-            rows = [row.model_copy(update={"summary": saved.summaries[row.id]})
-                    if row.id in saved.summaries else row for row in rows]
     reason = _read_only_reason(record, rows)
     plan = checkin.store.plans.get(record.session.client_id)
     version = saved.version if saved else 0
@@ -185,8 +226,11 @@ def _save(checkin: CheckinService, session_id: str, channel, body: ReviewEdit, a
         summaries.update(body.summaries)
         frozen = None
         if approve:
-            frozen = [row.model_copy(update={"summary": summaries.get(row.id, row.summary), "editable": False})
-                      for row in current["rows"]]
+            frozen = []
+            for row in current["rows"]:
+                summary = summaries.get(row.id, row.summary)
+                frozen.append(row.model_copy(update={"summary": summary, "editable": False,
+                    "record_status": "unrecorded" if summary == "미기록" else "recorded"}))
         with checkin.store.transaction(session_id):
             record.interview_review = InterviewReview(
                 version=(previous.version if previous else 0) + 1,

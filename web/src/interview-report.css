@@ -50,7 +50,7 @@ main.staff-page.interview-page { max-width: 1072px; margin-inline: auto; padding
   html:has(.interview-page), body:has(.interview-page) { background: white; }
   body:has(.interview-page) .demo-workspace-notice,
   .interview-page .interview-tools, .interview-sheet .session-record-transcript,
-  .interview-sheet .checklist-missing, .interview-sheet .checklist-utterance,
+  .interview-sheet .checklist-utterance,
   .interview-sheet summary .checklist-source, .interview-sheet .interview-report-sources,
   .interview-sheet button, .interview-sheet .alert-evidence > summary { display: none; }
   main.staff-page.interview-page { page: interview; max-width: none; padding: 0; font-size: 10pt; }
@@ -68,6 +68,10 @@ main.staff-page.interview-page { max-width: 1072px; margin-inline: auto; padding
   .interview-sheet .interview-meta > div { display: flex; gap: 5pt; align-items: baseline; padding: 2pt 4pt 2pt 0; border: 0; }
   .interview-meta dt, .interview-meta dd { font-size: 9pt; }
   .interview-sheet .checklist-table { border: none; border-radius: 0; }
+  .interview-sheet .observation-details::details-content { content-visibility: visible; }
+  .interview-sheet .answer-items > div { padding-block: 3pt; }
+  .interview-sheet .answer-groups { gap: 8pt; }
+  .interview-sheet .answer-groups h3 { break-after: avoid; }
   .interview-sheet .session-checklist { container-type: normal; }
   .interview-sheet .checklist-row, .interview-sheet .checklist-columns {
     display: grid; grid-template-columns: 1.1fr 1fr 1fr; gap: 4pt; padding-block: 2pt;

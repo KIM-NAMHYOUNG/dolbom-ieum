@@ -53,10 +53,16 @@ details[open] > summary .checklist-source::after { transform: rotate(225deg); }
   width: auto; min-height: 44px; padding: 4px 0; background: transparent; border: 0; color: var(--primary);
   font-size: 0.85em; text-decoration: underline; text-underline-offset: 3px;
 }
-.checklist-missing { margin-top: 12px; color: var(--muted); }
-.checklist-missing > summary, .session-record-transcript summary { width: fit-content; padding: 8px 0; cursor: pointer; font-weight: 650; }
-.checklist-missing ul { margin: 4px 0; }
-.checklist-missing li span { color: var(--muted); font-size: 0.85em; margin-right: 6px; }
+.answer-groups { display: grid; gap: 16px; }
+.answer-groups h3 { display: flex; align-items: baseline; gap: 6px; margin: 0 0 6px; font-size: 1rem; }
+.answer-groups h3 span, .answer-items.unrecorded dd { color: var(--muted); font-weight: 500; }
+.session-checklist .answer-items { display: block; margin: 0; }
+.answer-items > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); break-inside: avoid; }
+.answer-items dt, .answer-items dd { margin: 0; overflow-wrap: anywhere; }
+.answer-items dt { font-weight: 650; }
+.answer-items dd { white-space: pre-line; }
+.observation-details { margin-top: 16px; }
+.observation-details > summary, .session-record-transcript summary { width: fit-content; padding: 8px 0; cursor: pointer; font-weight: 650; }
 .session-record-header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .session-record-header h2 { margin: 0; }
 .session-record-header time, .session-record-header .session-no-alerts { color: var(--muted); }

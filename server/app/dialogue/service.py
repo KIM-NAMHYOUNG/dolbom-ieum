@@ -7,6 +7,7 @@ from app.dialogue import machine
 from app.dialogue.machine import AgendaItem, Checking, Ended, ElderSaid, EndRequested, NoResponse, RaiseAlert, Say, SayKind
 from app.domain.answers import conversation_intent, is_unclear_count_answer
 from app.dialogue.planner import plan_agenda
+from app.dialogue.phrasing import TemplatePhraser
 from app.dialogue.preparation import PreparationConflict, ReplyPreparations
 from app.dialogue.natural_fastpath import anticipated_acknowledgments
 from app.domain.changes import KOREA_TIME, evaluate_changes
@@ -181,8 +182,11 @@ class CheckinService:
         if following.question is None:
             return
         current_text = current.question or record.session.turns[-1].text
-        candidates = tuple(f'{ack} {following.question}'
-                           for ack in anticipated_acknowledgments(current_text, self.registry))
+        if isinstance(self.phraser, TemplatePhraser):
+            candidates = (following.question,)
+        else:
+            candidates = tuple(f'{ack} {following.question}'
+                               for ack in anticipated_acknowledgments(current_text, self.registry))
         if candidates:
             try:
                 self.on_prompt(candidates)

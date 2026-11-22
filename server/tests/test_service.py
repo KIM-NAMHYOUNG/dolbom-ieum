@@ -47,6 +47,16 @@ def test_service_timestamps_alert_and_phrasing_sources():
     )
 
 
+def test_template_call_prepares_the_exact_next_spoken_question():
+    service = make_service()
+    scheduled = []
+    service.on_prompt = scheduled.append
+    session = service.start("c001")
+    first = service.reply(session["id"], "네")["turns"][-1]["text"]
+    second = service.reply(session["id"], "세 끼 먹었어요")["turns"][-1]["text"]
+    assert scheduled[:2] == [(first,), (second,)]
+
+
 def test_concurrent_extraction_runs_once_and_pending_view_is_readable():
     started = Event()
     finish = Event()

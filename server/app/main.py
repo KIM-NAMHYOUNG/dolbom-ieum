@@ -35,14 +35,15 @@ from app.client_api import router as client_router
 from app.client_plans import ClientPlanService
 from app.plan_store import PlanStore
 from app.io.llm import LLM, build_llm
-from app.io.speech_cache import SpeechCache, EphemeralSpeechCache, catalog_speech_texts, warm_selected_speech
+from app.io.speech_cache import (EphemeralSpeechCache, PersistentCatalogAudio, SpeechCache, catalog_speech_texts,
+                                 persistable_speech_texts, warm_selected_speech)
 from hashlib import sha256
 from app.safety.emergency import Lexicon
 from app.safety.output_guard import OutputGuard
 from app.store import Store
 from app.session_store import SessionDatabase
 from app.io import stt, tts
-from app.settings import Settings
+from app.settings import LOCAL_TTS_MODEL, LOCAL_TTS_URL, Settings
 from app.rate_limit import ApiRateLimiter
 from app.call_api import router as call_router
 from app.call_store import CallStore
@@ -82,16 +83,14 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
         language_model = llm if llm is not None else build_llm(config)
         dialogue_model = llm if llm is not None else build_llm(config, purpose="dialogue")
         template = TemplatePhraser(lexicon)
-        fixed_speech = catalog_speech_texts(application.state.registry)
-        catalog_questions = tuple(fixed_speech)
+        registry = application.state.registry
+        fixed_speech = persistable_speech_texts(registry, lexicon)
+        persistent_audio = PersistentCatalogAudio.for_settings(config, PROJECT_ROOT / ".cache" / "catalog-audio.sqlite3",
+                                                              fixed_speech)
+        catalog_questions = catalog_speech_texts(registry)
         fixed_speech.update(f"{ack} {question}" for ack in fast_acknowledgment_texts()
                             for question in catalog_questions)
-        fixed_speech.update(template.phrase(Say(kind), []).text for kind in (
-            SayKind.GREETING, SayKind.CLOSING, SayKind.GOODBYE, SayKind.NO_ANSWER_GOODBYE, SayKind.WAIT,
-        ))
-        fixed_speech.update(text for category in lexicon.categories.values()
-                            for text in (category.confirm, category.guidance))
-        application.state.speech_cache = SpeechCache(fixed_speech)
+        application.state.speech_cache = SpeechCache(fixed_speech, persistent=persistent_audio)
         application.state.prepared_speech = EphemeralSpeechCache()
         phraser = (LLMPhraser(dialogue_model, guard, template, dialogue_prompt, application.state.registry)
                    if dialogue_model is not None else template)
@@ -108,17 +107,8 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
                 if source == "llm":
                     continue
                 try:
-                    cached = application.state.speech_cache.get(text)
-                    if cached is not None:
-                        content, media_type = cached
-                    elif config.tts_provider == "openai_compat":
-                        content, media_type = await run_in_threadpool(
-                            tts.openai_compat, text, config, client=application.state.tts_http,
-                        )
-                    else:
-                        content, media_type = await run_in_threadpool(tts.PROVIDERS[config.tts_provider], text, config)
+                    content, media_type = await run_in_threadpool(generate_speech, text)
                     application.state.prepared_speech.put_prepared(token, text, content, media_type)
-                    application.state.speech_cache.put(text, content, media_type)
                 except Exception:
                     pass  # Normal playback remains available on a prefetch failure.
 
@@ -140,10 +130,14 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
             loop.call_soon_threadsafe(cancel)
         application.state.cancel_prepared_speech = cancel_prepared
 
-        def generate_speech(text):
+        def synthesize(text):
             provider = tts.PROVIDERS[config.tts_provider]
             return (provider(text, config, client=application.state.tts_http)
                     if provider is tts.openai_compat else provider(text, config))
+
+        def generate_speech(text):
+            return application.state.speech_cache.get_or_generate(text, synthesize)
+
         application.state.generate_speech = generate_speech
 
         def schedule_catalog(texts):
@@ -207,6 +201,8 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
                 config, PROJECT_ROOT, build_workspace, publish_workspace,
             )
             try:
+                if config.tts_base_url == LOCAL_TTS_URL and config.tts_model == LOCAL_TTS_MODEL:
+                    schedule_catalog((template.phrase(Say(SayKind.GREETING), []).text,))
                 yield
             finally:
                 for task in list(warm_tasks.values()):
@@ -279,6 +275,8 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
                 stt.transcribe, content, audio.filename or "recording.webm", config,
                 content_type=audio.content_type,
             )
+        except httpx.ConnectError as exc:
+            raise HTTPException(status_code=503, detail="음성 인식 서버 연결을 확인해 주세요.") from exc
         except Exception as exc:
             raise HTTPException(status_code=502, detail="STT provider failed") from exc
         return {"text": result.text, "needs_review": result.needs_review,
@@ -289,11 +287,10 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
         config: Settings = request.app.state.settings
         started = perf_counter()
         try:
-            cache: SpeechCache = request.app.state.speech_cache
             cached = request.app.state.prepared_speech.get_prepared(body.prepared_id, body.text) if body.prepared_id else None
-            cached = cached or cache.get(body.text)
             content, media_type = cached or request.app.state.generate_speech(body.text)
-            cache.put(body.text, content, media_type)
+        except httpx.ConnectError as exc:
+            raise HTTPException(status_code=503, detail="목소리 재생 서버 연결을 확인해 주세요.") from exc
         except Exception as exc:
             raise HTTPException(status_code=502, detail="TTS provider failed") from exc
         return Response(
@@ -309,7 +306,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
     @application.post("/api/voice/stream")
     async def stream_speech(request: Request, body: SpeechRequest):
         config: Settings = request.app.state.settings
-        if config.tts_provider != "openai_compat" or config.tts_response_format != "mp3":
+        if not config.streams_speech:
             raise HTTPException(415, "Progressive speech is unavailable for this provider")
         started = perf_counter()
         cache: SpeechCache = request.app.state.speech_cache

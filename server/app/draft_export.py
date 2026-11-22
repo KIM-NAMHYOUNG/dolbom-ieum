@@ -20,7 +20,11 @@ def _section(heading: str, content: str) -> str:
 
 
 def _statement(statement: DraftSentence | DraftNote) -> str:
-    body = f'<p class="statement">{escape(statement.text)}</p>'
+    text = statement.text
+    if (isinstance(statement, DraftSentence) and statement.id == f"empty:{statement.field}"
+        and not statement.edited and not statement.fact_refs):
+        text = "미기록"
+    body = f'<p class="statement">{escape(text)}</p>'
     if isinstance(statement, DraftSentence) and statement.edited:
         body += "<p>담당자 수정 문장</p>"
     if statement.fact_refs:
@@ -74,7 +78,7 @@ def render_record(draft: RecordDraft, registry: Registry) -> str:
         approval += "<p>이전 기록을 보존하고 최신 안부를 반영해 새로 작성한 기록입니다.</p>"
     sections = [
         _section(label, "".join(_statement(sentence) for sentence in draft.sentences if sentence.field == field)
-                 or "<p>기록된 내용이 없어요.</p>")
+                 or "<p>미기록</p>")
         for field, label in FIELD_LABELS.items()
     ]
     if draft.inferences:

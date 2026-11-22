@@ -128,7 +128,8 @@ export default function CheckinPage({ initialClientId, initialSessionId, callMod
   const canSubmit = canReply && (mode === "text" || voice.idle);
   const recognized = mode === "voice" && voice.phase.kind === "recognized";
   const sendLabel = voice.phase.kind === "recognized" && voice.phase.needsReview ? "확인하고 보내기" : "보내기";
-  const visibleText = busy && pendingText ? "" : text;
+  const preview = mode === "voice" && (voice.phase.kind === "listening" || voice.phase.kind === "transcribing") ? voice.previewText : "";
+  const visibleText = busy && pendingText ? "" : preview || text;
 
   // Web calls are restored from their server call ID. They must not replace a
   // separately open text check-in's tab-scoped recovery pointer.
@@ -466,7 +467,9 @@ export default function CheckinPage({ initialClientId, initialSessionId, callMod
               }}><MicIcon /><span>음성</span></button>}
               <div className="chat-input-wrap"><label className="chat-sr-only" htmlFor="reply">{recognized ? "답변을 확인해 주세요" : "답변을 적어 주세요"}</label>
                 <textarea id="reply" ref={inputRef} rows={1} value={visibleText} disabled={!canSubmit} autoComplete="off"
-                  placeholder={recognized ? "말씀하신 내용을 확인해 주세요" : busy ? "답변을 기다리고 있어요…" : "메시지를 입력하세요"}
+                  placeholder={recognized ? "말씀하신 내용을 확인해 주세요" : busy ? "답변을 기다리고 있어요…"
+                    : mode === "voice" && voice.phase.kind === "listening" ? "말씀을 마치면 여기에 적혀요"
+                    : mode === "voice" && voice.phase.kind === "transcribing" ? "말씀을 받아쓰고 있어요…" : "메시지를 입력하세요"}
                   onChange={(event) => setText(event.target.value)} onKeyDown={(event) => {
                     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
                       event.preventDefault(); if (canSubmit && text.trim()) void act("reply");
@@ -529,7 +532,7 @@ function ChatMessage({ message, pending = false }: { message: Pick<Turn, "speake
 
 const voiceMessages = {
   preparing: "질문을 소리로 준비하고 있어요.",
-  speaking: "말하고 있어요.",
+  speaking: "질문을 다 읽으면 말씀해 주세요.",
   blocked: "소리 재생 버튼을 눌러 들어 주세요.",
   permission: "마이크를 연결하고 있어요. 권한 안내가 뜨면 허용해 주세요.",
   listening: "말씀해 주세요. 말씀이 끝나면 자동으로 받아 적어요.",
@@ -552,8 +555,7 @@ function VoiceControls({ voice, canReply, continuous, onContinuous, autoSend, on
   let status = "";
   if (phase.kind === "ready") status = canReply ? "버튼을 누르고 편하게 말씀해 주세요." : "";
   else if (phase.kind === "recognized" && phase.needsReview) status = "정확히 들었는지 확인해 주세요. 아래 답변이 맞으면 보내고, 다르면 고쳐서 보내 주세요.";
-  else if (phase.kind === "recognized") status = phase.simulated
-    ? "테스트용 인식 결과예요. 답변을 확인해 주세요." : phase.limited
+  else if (phase.kind === "recognized") status = phase.limited
       ? "한 번에 30초까지 들을 수 있어요. 인식한 답변을 확인하고 보내 주세요."
       : "글로 옮긴 답변을 확인해 주세요. 고쳐 쓸 수 있어요.";
   else if ("message" in phase) status = phase.message;
@@ -561,13 +563,14 @@ function VoiceControls({ voice, canReply, continuous, onContinuous, autoSend, on
 
   return <div className="checkin-voice" role="group" aria-label="음성 안부" data-review={phase.kind === "recognized" && phase.needsReview || undefined}>
     <div className="chat-voice-main">{status && <p role={failure ? "alert" : "status"}><span className={`chat-voice-indicator ${phase.kind === "listening" ? "listening" : ""}`} aria-hidden="true" />{status}</p>}
-      {canReply && phase.kind === "listening" && <button type="button" className="recording" onClick={voice.stop}>다 말했어요</button>}
+      {canReply && (phase.kind === "speaking" || phase.kind === "preparing") && <button type="button" className="secondary" onClick={voice.interruptAndListen}><MicIcon />바로 대답하기</button>}
+      {canReply && phase.kind === "listening" && <button type="button" className="recording" onClick={voice.stop}>지금 받아쓰기</button>}
       {canReply && voice.idle && <button type="button" className="chat-record-button" onClick={() => void voice.listen()}><MicIcon />
         {phase.kind === "recognized" || phase.kind === "capture-error" ? "다시 말씀하기" : "눌러서 말씀하기"}
       </button>}
       {onText && <button type="button" className="secondary" onClick={onText}><KeyboardIcon />글로 입력</button>}
     </div>
-    <audio ref={voice.audioRef} controls hidden={phase.kind !== "blocked" && phase.kind !== "speaking"} aria-label="안부 질문 재생" />
+    <audio ref={voice.audioRef} controls hidden={phase.kind !== "blocked" && (phase.kind !== "speaking" || !voice.audioRef.current?.getAttribute("src"))} aria-label="안부 질문 재생" />
     {canReply && voice.canRetryTranscription && <button type="button" className="secondary"
       onClick={() => void voice.retryTranscription()}>같은 녹음으로 다시 인식</button>}
     <details className="chat-voice-settings"><summary>음성 설정 · 다시 듣기</summary>

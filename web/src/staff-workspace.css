@@ -14,10 +14,11 @@ main.staff-page {
   max-width: 1360px; padding: 26px clamp(16px, 4vw, 56px) 64px; color: var(--ink);
   font-size: 1rem; line-height: 1.55; font-optical-sizing: auto;
 }
-main.staff-workspace {
+.app-shell main.staff-workspace {
   --ink: #243341; --muted: #536371; --primary: #293c4d; --accent: #293c4d; --soft: #f4f6f7;
   --border: #d6dde1; --selected: #edf1f3; --focus: #32698d;
-  width: var(--app-content-width); max-width: none; padding: 40px 0 64px;
+  width: 100%; max-width: 1440px; margin-inline: auto;
+  padding: clamp(20px, 2.3vw, 36px) clamp(16px, 2.3vw, 36px) 48px;
 }
 .staff-page :is(h1,h2,h3,button,label,summary) { word-break: keep-all; overflow-wrap: anywhere; }
 .staff-page :is(button,a,select,summary):focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
@@ -37,7 +38,7 @@ main.staff-workspace {
 .staff-overview-counts small { margin-left: .22em; font-size: .55em; }
 .staff-shortcuts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 clamp(9px, 2.2vw, 34px); margin-bottom: 24px; border-bottom: 1px solid var(--border); }
 .staff-shortcuts label, .staff-shortcuts select { display: none; }
-.staff-shortcuts button {
+.staff-workspace .staff-shortcuts button {
   display: inline-flex; align-items: center; gap: .5em; width: auto; min-height: 54px; padding: .65em .2em; border: 0;
   border-bottom: 3px solid transparent; border-radius: 0; background: transparent; color: #536175; font-size: 1rem;
 }
@@ -59,10 +60,12 @@ main.staff-workspace {
 .staff-page .badge { font-size: .88em; line-height: 1.48; padding: .12em .55em; border-radius: 6px; }
 .staff-overview-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); align-items: start; gap: 32px; }
 .staff-workspace .staff-overview-grid > section { border-top: 0; }
+.app-shell .staff-workspace .staff-group > section { padding-inline: clamp(12px, 1.5vw, 24px); }
+.staff-workspace .staff-group:not(.staff-overview-grid) > section + section { margin-top: 12px; }
 .staff-inbox .inbox-heading { align-items: center; gap: .5em 1em; }
 .staff-inbox .inbox-heading .secondary { font-size: .9rem; }
 .inbox-filters { display: inline-flex; flex-wrap: wrap; gap: 4px; margin: 12px 0 3px; }
-.inbox-filters button { width: auto; min-height: 44px; padding: .5em .95em; border: 1px solid transparent; border-radius: 4px; color: var(--muted); background: transparent; font-size: .95rem; }
+.staff-workspace .inbox-filters button { width: auto; min-height: 44px; padding: .5em .95em; border: 1px solid transparent; border-radius: 4px; color: var(--muted); background: transparent; font-size: .95rem; }
 .inbox-filters button[aria-pressed="true"] { color: var(--ink); border-color: var(--border); background: var(--selected); }
 .staff-empty { margin: 18px 0 4px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--muted); }
 .staff-inbox .inbox-group h3 { margin: 20px 0 0; padding-bottom: 7px; border-bottom: 1px solid #d7dae2; color: #566275; font-size: .9rem; }
@@ -101,15 +104,14 @@ main.staff-workspace {
 .staff-group .session-list a[aria-current="true"] { background: var(--selected); border-color: var(--primary); }
 
 @media (max-width: 780px) {
-  .staff-overview-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .staff-overview-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .staff-workspace .staff-group > .staff-agenda { padding-left: 0; border-left: 0; border-top: 1px solid var(--border); }
 }
 @media (max-width: 690px) {
   body:has(.staff-page) { --safety-height: max(45px, 2.5rem); }
-  main.staff-workspace { padding-block: 26px 48px; }
   .staff-workspace .staff-hero { align-items: flex-start; }
   .staff-shortcuts { justify-content: space-between; gap: 5px 12px; padding: 6px 0; margin-bottom: 15px; }
-  .staff-shortcuts button { display: none; }
+  .staff-workspace .staff-shortcuts button { display: none; }
   .staff-shortcuts label { display: block; margin: 0; font-size: .95rem; }
   .staff-page .staff-shortcuts select { display: block; width: auto; flex: 1 1 11em; max-width: 22em; min-height: 44px; padding: 4px 9px; margin: 0; border: 1px solid #a4b1c2; border-radius: 8px; font-size: 1rem; }
   .staff-page .alert-meta > strong { flex-basis: 100%; }

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, Response
 from pydantic import StringConstraints
 from typing import Annotated, Literal
 from uuid import UUID
@@ -67,7 +67,8 @@ def domains(request: Request):
 
 
 @router.get("/clients")
-def clients(request: Request):
+def clients(request: Request, response: Response):
+    response.headers["X-TTS-Playback"] = "stream" if request.app.state.settings.streams_speech else "buffered"
     return service(request).clients()
 
 

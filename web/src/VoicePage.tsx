@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { playLocalKoreanSpeech } from "./deviceSpeech";
 import { errorMessage, playSpeech, startRecording, synthesize, transcribe } from "./voice";
 import type { Recording } from "./voice";
 
@@ -119,18 +120,18 @@ export default function VoicePage() {
       if (operation.signal.aborted) return;
       const result = await transcribe({ ...recording, signal: operation.signal });
       setTranscript(result.text);
-      if (!result.text.trim()) throw new Error("말씀을 알아듣지 못했습니다. 다시 말씀해 주세요.");
       if (result.text.length > 300) {
         throw new Error("말씀이 길어 읽어 드리지 못했습니다. 짧게 나누어 말씀해 주세요.");
       }
       setState({ kind: "speaking", message: "말씀하신 내용을 다시 읽어 드릴게요." });
       const speech = await synthesize({ text: result.text, signal: operation.signal });
-      await playSpeech({
+      if (speech.blob) await playSpeech({
         audio,
         blob: speech.blob,
         signal: operation.signal,
         onBlocked: () => setState({ kind: "speaking", message: "아래 소리 재생 버튼(▶)을 눌러 주세요." }),
       });
+      else await playLocalKoreanSpeech(result.text, operation.signal);
       if (operation.signal.aborted) return;
       const turn: Turn = {
         id: capture.startedAt,
@@ -163,13 +164,13 @@ export default function VoicePage() {
 
   return <main className="voice-studio">
     <header className="home-head">
-      <div><p>음성 · 마이크 확인</p><h1>음성 시험</h1></div>
+      <h1>음성 시험</h1>
       <span className={"badge is-" + (state.kind === "error" ? "miss" : state.kind === "speaking" ? "ok" : state.kind === "idle" ? "draft" : "wait")}>● {chip(state)}</span>
     </header>
     <div className="voice-grid">
       <section className="panel voice-stage" aria-label="음성 테스트">
         <header>
-          <span className="voice-mode">음성 테스트</span>
+          <h2>마이크</h2>
           <button type="button" className="btn ghost" aria-pressed={help} onClick={() => setHelp(value => !value)}>시간 안내</button>
         </header>
         {help && <p className="voice-help">인식·음성 생성은 서버 처리 시간입니다. 전체 시간에는 녹음과 재생도 포함됩니다.</p>}
@@ -184,7 +185,7 @@ export default function VoicePage() {
             </button>
             {recording && <time className="voice-elapsed">{clock(elapsed)}</time>}
           </div>
-          <p className="voice-caption">{view.message}</p>
+          {view.message !== live && <p className="voice-caption">{view.message}</p>}
         </div>
         <audio ref={audioRef} controls hidden={state.kind !== "speaking"} aria-label="말씀 다시 듣기" />
       </section>

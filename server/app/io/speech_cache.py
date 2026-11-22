@@ -2,12 +2,19 @@ from __future__ import annotations
 
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Iterable
+from concurrent.futures import Future
+from contextlib import closing
+from hashlib import sha256
+from pathlib import Path
+import sqlite3
 from threading import Lock
 from time import monotonic
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from app.domain.registry import Registry
+    from app.safety.emergency import Lexicon
+    from app.settings import Settings
 
 
 def catalog_speech_texts(registry: Registry) -> set[str]:
@@ -19,22 +26,135 @@ def catalog_speech_texts(registry: Registry) -> set[str]:
     }
 
 
+def persistable_speech_texts(registry: Registry, lexicon: Lexicon) -> set[str]:
+    from app.dialogue.machine import Say, SayKind
+    from app.dialogue.phrasing import TemplatePhraser
+
+    texts = catalog_speech_texts(registry)
+    template = TemplatePhraser(lexicon)
+    texts.update(template.phrase(Say(kind), []).text for kind in (
+        SayKind.GREETING, SayKind.CLOSING, SayKind.GOODBYE, SayKind.NO_ANSWER_GOODBYE, SayKind.WAIT,
+    ))
+    texts.update(text for category in lexicon.categories.values() for text in (category.confirm, category.guidance))
+    return texts
+
+
+class PersistentCatalogAudio:
+    """Reusable WAVs for the built-in questions and the installed Korean voice."""
+
+    # Match the model revision in README and the synthesis recipe in tools/local_speech.py.
+    voice_version = "supertonic:1.3.1:aafc6e32416a594460b32413efc49d7fe4ce6d46:ko:F3:8:1:wav-v1"
+    max_clip_bytes = 2 * 1024 * 1024
+    max_total_bytes = 64 * 1024 * 1024
+
+    def __init__(self, path: Path, fixed_texts: set[str]):
+        self.path = path
+        self.fixed_texts = frozenset(fixed_texts)
+
+    @classmethod
+    def for_settings(cls, config: Settings, path: Path, fixed_texts: set[str]) -> PersistentCatalogAudio | None:
+        from app.settings import LOCAL_TTS_MODEL, LOCAL_TTS_URL, LOCAL_TTS_VOICE
+
+        if (config.tts_provider != "openai_compat" or config.tts_base_url != LOCAL_TTS_URL
+                or config.tts_model != LOCAL_TTS_MODEL or config.tts_voice != LOCAL_TTS_VOICE
+                or config.tts_response_format != "wav" or config.tts_speed not in (None, 1)
+                or (config.tts_language or "Korean").lower() not in ("korean", "ko")):
+            return None
+        return cls(path, fixed_texts)
+
+    def _key(self, text: str) -> str:
+        return sha256(f"{self.voice_version}\0{text}".encode("utf-8")).hexdigest()
+
+    def get(self, text: str) -> tuple[bytes, str] | None:
+        if text not in self.fixed_texts or not self.path.is_file():
+            return None
+        try:
+            with closing(sqlite3.connect(self.path, timeout=0.2)) as db:
+                row = db.execute("SELECT wav FROM clips WHERE key = ? AND length(wav) <= ?",
+                                 (self._key(text), self.max_clip_bytes)).fetchone()
+            if row and self._valid_wav(row[0]):
+                return row[0], "audio/wav"
+        except (OSError, sqlite3.Error):
+            pass  # Live synthesis also works on a read-only or unavailable cache.
+        return None
+
+    @staticmethod
+    def _valid_wav(data: bytes) -> bool:
+        return (isinstance(data, bytes) and len(data) > 44 and data[:4] == b"RIFF" and data[8:12] == b"WAVE"
+                and int.from_bytes(data[4:8], "little") + 8 == len(data))
+
+    def put(self, text: str, content: bytes, media_type: str) -> None:
+        if (text not in self.fixed_texts or media_type != "audio/wav" or len(content) > self.max_clip_bytes
+                or not self._valid_wav(content)):
+            return
+        try:
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with closing(sqlite3.connect(self.path, timeout=1)) as db, db:
+                db.execute("CREATE TABLE IF NOT EXISTS clips (key TEXT PRIMARY KEY, wav BLOB NOT NULL)")
+                db.execute("INSERT OR REPLACE INTO clips(key, wav) VALUES (?, ?)", (self._key(text), content))
+                db.execute("""
+                    DELETE FROM clips WHERE rowid IN (
+                        SELECT id FROM (
+                            SELECT rowid AS id, SUM(length(wav)) OVER (ORDER BY rowid DESC) AS bytes FROM clips
+                        ) WHERE bytes > ?
+                    )
+                """, (self.max_total_bytes,))
+        except (OSError, sqlite3.Error):
+            pass
+
+
 class SpeechCache:
     """Bounded memory cache for catalog text only; never stores personal utterances."""
 
-    def __init__(self, fixed_texts: set[str], max_bytes: int = 4 * 1024 * 1024):
+    def __init__(self, fixed_texts: set[str], max_bytes: int = 4 * 1024 * 1024,
+                 persistent: PersistentCatalogAudio | None = None):
         self.fixed_texts = frozenset(fixed_texts)
         self.max_bytes = max_bytes
         self._entries: OrderedDict[str, tuple[bytes, str]] = OrderedDict()
         self._bytes = 0
         self._lock = Lock()
+        self._persistent = persistent
+        self._pending: dict[str, Future[tuple[bytes, str]]] = {}
 
     def get(self, text: str) -> tuple[bytes, str] | None:
         with self._lock:
             found = self._entries.get(text)
             if found is not None:
                 self._entries.move_to_end(text)
-            return found
+                return found
+        if self._persistent is not None:
+            found = self._persistent.get(text)
+            if found is not None:
+                self.put(text, *found)
+        return found
+
+    def get_or_generate(self, text: str, synthesize: Callable[[str], tuple[bytes, str]]) -> tuple[bytes, str]:
+        if text not in self.fixed_texts:
+            return synthesize(text)
+        with self._lock:
+            pending = self._pending.get(text)
+            if pending is None:
+                pending = self._pending[text] = Future()
+                owner = True
+            else:
+                owner = False
+        if not owner:
+            return pending.result()
+        try:
+            result = self.get(text)
+            if result is None:
+                result = synthesize(text)
+                self.put(text, *result)
+                if self._persistent is not None:
+                    self._persistent.put(text, *result)
+            pending.set_result(result)
+            return result
+        except BaseException as error:
+            pending.set_exception(error)
+            raise
+        finally:
+            with self._lock:
+                self._pending.pop(text)
 
     def put(self, text: str, content: bytes, media_type: str) -> None:
         if text not in self.fixed_texts or not content or len(content) > self.max_bytes:

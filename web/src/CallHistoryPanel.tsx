@@ -5,8 +5,10 @@ import SessionChecklist from "./SessionChecklist";
 import { createDemoCall, endDemoCall, getCall, getClientCalls, getPhoneStatus, replyToDemoCall, reportCallSilence, startDemoCall } from "./phone-api";
 import type { CallDetail, CallRecord, CallStatus, PhoneStatus } from "./phone-api";
 import { extractionMessage, formatStartTime } from "./presentation";
-import { reviewLink, staffLink, webCallLink } from "./route";
+import { recordsLink, staffLink, webCallLink } from "./route";
+import { Icon } from "./icons";
 import "./call-history.css";
+import "./client-actions.css";
 
 const callLabels: Record<CallStatus, string> = {
   queued: "연결 대기", ringing: "수신 중", in_progress: "통화 중", completed: "통화 완료",
@@ -21,9 +23,9 @@ function duration(seconds: number | null) {
   return whole < 60 ? `${whole}초` : `${Math.floor(whole / 60)}분 ${whole % 60}초`;
 }
 
-export default function CallHistoryPanel({ clientId, alias, domains, sessions, onSessionUpdate, onOpenSession }: {
-  clientId: string; alias: string; domains: DomainSpec[]; sessions: SessionView[]; onSessionUpdate: (session: SessionView) => void;
-  onOpenSession: (id: string) => void;
+export default function CallHistoryPanel({ clientId, alias, domains, sessions = [], onSessionUpdate, onOpenSession }: {
+  clientId: string; alias: string; domains: DomainSpec[]; sessions?: SessionView[]; onSessionUpdate?: (session: SessionView) => void;
+  onOpenSession?: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState<PhoneStatus | null>(null);
@@ -174,11 +176,11 @@ export default function CallHistoryPanel({ clientId, alias, domains, sessions, o
   const overLimit = Array.from(answer).length > 500;
   const filtered = filter === "all" ? calls : calls.filter((call) => call.mode === filter);
 
-  return <section className="call-history" aria-label="전화 안부와 통화 이력">
+  return <section className="client-action-section call-history" aria-label="전화 안부와 통화 이력">
     <h2>전화 안부와 통화 이력</h2>
     <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>{alias} 통화 이력과 연결 준비</summary>
-      <p><a className="phone-evidence-link" href={webCallLink(clientId)}>웹 전화 알림 설정</a></p>
+      <summary className="phone-history-toggle"><span>통화 이력과 연결 설정</span><Icon name="chevron-down" size={16}/></summary>
+      <p><a className="phone-evidence-link" href={webCallLink(clientId)}>웹 전화 알림 설정 <Icon name="arrow-up-right" size={14}/></a></p>
       {loading && <p role="status">통화 이력을 불러오고 있어요…</p>}
       {listError && <div><p role="alert">{listError}</p><button type="button" className="secondary" disabled={loading}
         onClick={() => setRetry((value) => value + 1)}>통화 이력 다시 불러오기</button></div>}
@@ -196,17 +198,18 @@ export default function CallHistoryPanel({ clientId, alias, domains, sessions, o
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status" className="phone-notice">{notice}</p>}
       {!loading && !listError && <div className="phone-history-list">
-        <label htmlFor={`phone-history-filter-${clientId}`}>통화 종류</label>
-        <select id={`phone-history-filter-${clientId}`} value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
-          <option value="all">전체 통화</option><option value="web">웹 음성 안부</option><option value="demo">모의 텍스트 통화</option>
-        </select>
-        <h3>저장된 통화 {filtered.length}건</h3>
+        <div className="phone-history-tools">
+          <h3>저장된 통화 {filtered.length}건</h3>
+          <label htmlFor={`phone-history-filter-${clientId}`}>통화 종류</label>
+          <select id={`phone-history-filter-${clientId}`} value={filter} onChange={(event) => setFilter(event.target.value as typeof filter)}>
+            <option value="all">전체 통화</option><option value="web">웹 음성 안부</option><option value="demo">모의 텍스트 통화</option>
+          </select>
+        </div>
         {filtered.length === 0 ? <p>이 종류의 저장된 통화 이력이 없어요.</p> : <ul>
           {filtered.map((call) => <li key={call.id}><button type="button" className="secondary" disabled={busy !== null}
             aria-pressed={detail?.call.id === call.id} onClick={() => void choose(call)}>
             <span className="phone-row-title"><time dateTime={call.created_at}>{formatStartTime(call.created_at)}</time><span className="badge">{call.mode === "web" ? "웹 음성 안부" : "모의 통화"}</span></span>
             <span>{callLabel(call)} · {duration(call.duration_seconds)}</span>
-            <span className="phone-call-id">통화 번호 {call.id}</span>
           </button></li>)}
         </ul>}
       </div>}
@@ -225,9 +228,9 @@ export default function CallHistoryPanel({ clientId, alias, domains, sessions, o
           {ongoing && <button type="button" className="secondary" disabled={busy !== null || conflict} onClick={() => void act("silence")}>시연: 대화 중 응답 없음</button>}
         </div>
         {detail.session && <>
-          {!detail.session.awaiting_reply && <a className="phone-evidence-link" href={reviewLink(detail.session.id, clientId, "calls")}
+          {!detail.session.awaiting_reply && <a className="phone-evidence-link" href={recordsLink({ sessionId: detail.session.id, clientId, from: "calls" })}
             onClick={event => { if (!leaveAnswer()) event.preventDefault(); }}>면담 기록 검토</a>}
-          {detail.session.extraction === "done" && <SessionChecklist key={detail.session.id} session={detail.session} domains={domains} />}
+          {!detail.session.awaiting_reply && <SessionChecklist key={detail.session.id} session={detail.session} domains={domains} />}
           <details className="phone-transcript-panel" key={`${detail.call.id}-${ongoing ? "live" : "review"}`} open={!!ongoing}>
             <summary>통화 대화 원문 <span>{detail.session.turns.length}개 발화</span></summary>
             <ol className="phone-transcript" aria-label={detail.call.mode === "web" ? "웹 음성 안부 대화 원문" : "모의 전화 대화 원문"}>{detail.session.turns.map((turn) => <li key={turn.index} className={`phone-turn-${turn.speaker}`}>
@@ -247,7 +250,7 @@ export default function CallHistoryPanel({ clientId, alias, domains, sessions, o
             type="button" className="secondary" disabled={busy !== null} onClick={() => void retryExtraction()}>통화 내용 다시 정리하기</button>}
           <a className="phone-evidence-link" href={staffLink(detail.session.id)} onClick={(event) => {
             if (!leaveAnswer()) event.preventDefault();
-            else if (detail.session) onOpenSession(detail.session.id);
+            else if (detail.session) onOpenSession?.(detail.session.id);
           }}>연결된 안부의 사실·근거·알림 확인</a>
         </>}
         <details className="phone-timeline"><summary>통화 상태 이력 {detail.call.events.length}건</summary>

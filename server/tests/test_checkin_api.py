@@ -1,5 +1,6 @@
 import json
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 import pytest
@@ -36,6 +37,21 @@ def reply(client, session_id, text="그냥 그래요"):
     response = client.post(f"/api/sessions/{session_id}/reply", json={"text": text})
     assert response.status_code == 200
     return response.json()
+
+
+def test_contact_history_separates_reservations_from_immediate_calls(client):
+    endpoint = "/api/clients/c001/calls/web"
+    scheduled_for = (datetime.now(UTC) + timedelta(days=1)).isoformat()
+    booking = client.post(endpoint, json={"request_id": str(uuid4()), "scheduled_for": scheduled_for})
+    immediate = client.post(endpoint, json={"request_id": str(uuid4())})
+    assert booking.status_code == immediate.status_code == 200
+    by_call = {row["call_id"]: row for row in client.get("/api/call-history").json()}
+    scheduled = by_call[booking.json()["call"]["id"]]
+    queued = by_call[immediate.json()["call"]["id"]]
+    assert scheduled["state"] == "scheduled"
+    assert datetime.fromisoformat(scheduled["occurred_at"]) == datetime.fromisoformat(scheduled_for)
+    assert queued["state"] == "queued"
+    assert scheduled["review_status"] is queued["review_status"] is None
 
 
 def test_start_contract_and_offline_completion(client):
@@ -95,6 +111,132 @@ def test_llm_extraction_keeps_screened_facts():
         assert (final["extraction"], final["extraction_note"], final["rejected_facts"]) == ("done", None, 3)
         assert provider.requests[-1].schema_name == "ExtractionResult"
         assert len(provider.requests) == 2
+
+
+def test_review_fills_partial_offline_call_and_marks_remaining_items(client):
+    session_id = start(client)["id"]
+    reply(client, session_id, "얘기해요.")
+    reply(client, session_id, "네")  # A yes to “몇 끼” prompts a clarification.
+    reply(client, session_id, "요즘은 두 끼 정도 먹어요.")
+    reply(client, session_id, "음... 잘 모르겠어요.")
+    reply(client, session_id, "넘어진 적은 없어요.")
+    assert client.post(f"/api/sessions/{session_id}/end").status_code == 200
+    path = f"/api/sessions/{session_id}/interview-review"
+    review = client.get(path).json()
+    rows = review["rows"]
+    assert len(rows) == len({row["label"] for row in rows}) == len(QUESTIONS)
+    assert {row["summary"] for row in rows if row["record_status"] == "recorded"} == {
+        "요즘은 두 끼 정도 먹어요.", "넘어진 적은 없어요.",
+    }
+    missing = {row["label"]: row for row in rows if row["record_status"] == "unrecorded"}
+    assert all(row["summary"] == "미기록" and not row["editable"] for row in missing.values())
+    assert missing["복약"]["answer"]["text"] == "음... 잘 모르겠어요."
+    assert missing["외출"]["question"] is not None and missing["외출"]["answer"] is None
+    assert missing["기분"]["question"] is missing["기분"]["answer"] is None
+    edit = {"revision": review["revision"], "note": "", "summaries": {missing["복약"]["id"]: "약을 복용함"}}
+    assert client.put(path, json=edit).status_code == 422
+    source = next(row for row in rows if row["label"] == "하루 끼니 수")
+    edit["summaries"] = {source["id"]: "하루 약 두 끼 드심"}
+    saved = client.put(path, json=edit).json()
+    assert next(row for row in saved["rows"] if row["id"] == source["id"])["summary"] == "하루 약 두 끼 드심"
+    approved = client.post(path + "/approve", json={**edit, "revision": saved["revision"]}).json()
+    assert approved["status"] == "approved"
+    assert {row["label"]: row["record_status"] for row in approved["rows"]} == {
+        row["label"]: row["record_status"] for row in rows}
+
+
+def test_zero_and_negative_facts_are_recorded(client):
+    from app.domain.models import Fact
+
+    session_id = start(client)["id"]
+    reply(client, session_id, "네.")
+    reply(client, session_id, "오늘은 한 끼도 안 먹었어요.")
+    reply(client, session_id, "약을 빠뜨린 적 없어요.")
+    client.post(f"/api/sessions/{session_id}/end")
+    store = client.app.state.call_service.checkin.store
+    with store.lock:
+        record = store.sessions[session_id]
+        record.facts = [
+            Fact(session_id=session_id, domain=domain, item=item, value=value, certainty="confirmed", period="today",
+                 evidence_turn=index, evidence_quote=record.session.turns[index].text)
+            for domain, item, value, index in [
+                ("meal", "meals_per_day", 0, 3), ("medication", "missed_dose", False, 5),
+            ]
+        ]
+        record.asked_items = {}  # Recover direct question/answer pairs from older sessions.
+    rows = client.get(f"/api/sessions/{session_id}/interview-review").json()["rows"]
+    recorded = [(row["label"], row["summary"]) for row in rows if row["record_status"] == "recorded"]
+    assert recorded == [("하루 끼니 수", "0끼"), ("복약", "복약 누락 없음")]
+
+
+def test_legacy_approved_review_uses_frozen_wording_and_evidence(client):
+    from app.domain.models import InterviewReview
+
+    session_id = start(client)["id"]
+    reply(client, session_id, "물어보세요.")
+    reply(client, session_id, "두 끼 먹어요.")
+    reply(client, session_id, "기억 안 나요.")
+    client.post(f"/api/sessions/{session_id}/end")
+    path = f"/api/sessions/{session_id}/interview-review"
+    rows = client.get(path).json()["rows"][:2]
+    for row in rows:
+        del row["record_status"]
+        row["editable"] = False
+    rows[0]["summary"] = "담당자 확인 · 하루 두 끼"
+    rows[1]["summary"] = "확인 필요"
+    store = client.app.state.call_service.checkin.store
+    with store.lock:
+        record = store.sessions[session_id]
+        record.interview_review = InterviewReview(version=1, status="approved", note="검토 완료",
+                                                  summaries={}, approved_rows=rows)
+    review = client.get(path).json()
+    assert review["note"] == "검토 완료" and not review["can_edit"]
+    assert [(r["summary"], r["record_status"]) for r in review["rows"]] == [
+        ("담당자 확인 · 하루 두 끼", "recorded"), ("미기록", "unrecorded")]
+    assert record.interview_review.approved_rows[1].summary == "확인 필요"
+
+
+def test_partly_answered_then_silent_call_can_restore_a_cleared_summary(client):
+    session_id = start(client)["id"]
+    reply(client, session_id, "네.")
+    reply(client, session_id, "하루에 두 끼 먹어요.")
+    for _ in range(2):
+        response = client.post(f"/api/sessions/{session_id}/no-response")
+        assert response.status_code == 200
+    assert response.json()["state"] == "no_answer"
+    path = f"/api/sessions/{session_id}/interview-review"
+    review = client.get(path).json()
+    assert review["can_edit"]
+    meal = next(row for row in review["rows"] if row["record_status"] == "recorded")
+    body = {"note": "", "summaries": {meal["id"]: "미기록"}, "revision": review["revision"]}
+    cleared = client.put(path, json=body).json()
+    assert cleared["can_edit"] and all(r["record_status"] == "unrecorded" for r in cleared["rows"])
+    assert next(r for r in cleared["rows"] if r["id"] == meal["id"])["editable"]
+    body.update(revision=cleared["revision"], summaries={meal["id"]: "두 끼 먹는다고 답함"})
+    restored = client.post(path + "/approve", json=body).json()
+    assert [(r["label"], r["summary"]) for r in restored["rows"] if r["record_status"] == "recorded"] == [
+        ("하루 끼니 수", "두 끼 먹는다고 답함")]
+
+
+def test_real_but_unknown_answer_can_be_reviewed_with_every_item_unrecorded(client):
+    no_interview = start(client)["id"]
+    client.post(f"/api/sessions/{no_interview}/end")
+    session_id = start(client)["id"]
+    reply(client, session_id, "네.")
+    reply(client, session_id, "잘 모르겠어요.")
+    client.post(f"/api/sessions/{session_id}/end")
+    history = {entry["session_id"]: entry for entry in client.get("/api/call-history").json()}
+    assert history[no_interview]["review_status"] is None
+    assert history[session_id]["review_status"] == "pending"
+    path = f"/api/sessions/{session_id}/interview-review"
+    view = client.get(path).json()
+    assert view["can_edit"] and all(row["summary"] == "미기록" for row in view["rows"])
+    assert [row["answer"]["text"] for row in view["rows"] if row["answer"]] == ["잘 모르겠어요."]
+    body = {"note": "질문에 잘 모르겠다고 답하심", "summaries": {}, "revision": view["revision"]}
+    saved = client.put(path, json=body).json()
+    approved = client.post(path + "/approve", json={**body, "revision": saved["revision"]}).json()
+    assert approved["status"] == "approved" and not approved["can_edit"]
+    assert all(row["record_status"] == "unrecorded" for row in approved["rows"])
 
 
 def test_emergency_alert_and_end_conflict(client):

@@ -5,13 +5,14 @@ import SessionChecklist, { TurnText } from "./SessionChecklist";
 import { apiErrorMessage, getSession, retrySessionExtraction } from "./api";
 import type { Alert, DomainSpec, Fact, SessionView } from "./api";
 import { extractionMessage, formatStartTime, stateLabels } from "./presentation";
-import { reportLink, reviewLink } from "./route";
+import { recordsLink, reportLink } from "./route";
 import { InterviewHeading, InterviewFollowup } from "./InterviewReportLayout";
 import InterviewReportSources from "./InterviewReportSources";
 
-export default function SessionDetail({ session, alerts, domains, onUpdate, reportAlias }: {
+export default function SessionDetail({ session, alerts, domains, onUpdate, reportAlias, onChecklistReady }: {
   session: SessionView; alerts: Alert[]; domains: DomainSpec[]; onUpdate: (session: SessionView) => void;
   reportAlias?: string;
+  onChecklistReady?: (session: SessionView | null) => void;
 }) {
   const [contextFact, setContextFact] = useState<Fact | null>(null);
   const [pollError, setPollError] = useState<string | null>(null);
@@ -86,10 +87,11 @@ export default function SessionDetail({ session, alerts, domains, onUpdate, repo
         <time dateTime={session.started_at ?? undefined}>{formatStartTime(session.started_at)}</time>
         <span className={`badge state-${session.state}`}>{stateLabels[session.state]}</span>
         {alerts.length === 0 && <span className="session-no-alerts">알림 없음</span>}
-        <a className="session-report-link" href={reviewLink(session.id, session.client_id)}>면담 기록 검토</a>
+        <a className="session-report-link" href={recordsLink({ sessionId: session.id, clientId: session.client_id })}>면담 기록 검토</a>
         <a className="session-report-link" href={reportLink(session.id)}>면담 결과지 보기</a>
       </div>}
-      {(session.extraction !== "done" || session.rejected_facts > 0) && <p role="status" className="extraction-status">{extractionMessage(session)}</p>}
+      {(!report || session.extraction !== "skipped") && (session.extraction !== "done" || session.rejected_facts > 0) &&
+        <p role="status" className="extraction-status">{extractionMessage(session)}</p>}
       {(session.extraction === "failed" || (session.extraction === "pending" && session.extraction_note)) && <>
         {session.extraction === "pending" && <p>{session.extraction_note}</p>}
         <button type="button" className="secondary" disabled={retrying} onClick={() => void retryExtraction()}>
@@ -100,7 +102,7 @@ export default function SessionDetail({ session, alerts, domains, onUpdate, repo
       {pollError && <p role="alert">{pollError}</p>}
     </section>
     {(!report || hasUrgent) && alertSection}
-    <SessionChecklist session={session} domains={domains} onShowTurn={showTranscriptTurn} />
+    <SessionChecklist session={session} domains={domains} onShowTurn={showTranscriptTurn} onReady={onChecklistReady} />
     {report && !hasUrgent && alertSection}
     {report && <InterviewFollowup session={session} domains={domains} />}
     <FactReviewPanel key={session.id} session={session} domains={domains} onUpdate={onUpdate} readOnly={report} />

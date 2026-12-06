@@ -14,7 +14,7 @@ import "./secondary.css";
 import "./receiver.css";
 
 const labels: Record<CallStatus, string> = {
-  queued: "예약 대기", ringing: "수신 중", in_progress: "통화 중", completed: "통화 완료",
+  queued: "예약 대기", ringing: "수신 중", in_progress: "통화 중", completed: "통화 완료", stopped: "중간 종료",
   no_answer: "응답 없음", escalated: "응급 안내 후 종료", cancelled: "취소·거절",
 };
 const waiting = (call: CallRecord) => ["queued", "ringing", "in_progress"].includes(call.status);

@@ -11,7 +11,7 @@ import "./call-history.css";
 import "./client-actions.css";
 
 const callLabels: Record<CallStatus, string> = {
-  queued: "연결 대기", ringing: "수신 중", in_progress: "통화 중", completed: "통화 완료",
+  queued: "연결 대기", ringing: "수신 중", in_progress: "통화 중", completed: "통화 완료", stopped: "중간 종료",
   no_answer: "무응답", escalated: "응급 안내 후 종료", cancelled: "연결 취소",
 };
 const callLabel = (call: CallRecord) => call.mode === "web" && call.status === "queued" ? "웹 통화 예약 대기"

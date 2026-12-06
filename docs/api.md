@@ -9,7 +9,7 @@
 `server/app/domain/models.py`의 타입을 JSON으로 그대로 내보낸다.
 
 ```ts
-type SessionState = "scheduled" | "in_progress" | "completed" | "escalated" | "no_answer";
+type SessionState = "scheduled" | "in_progress" | "completed" | "stopped" | "escalated" | "no_answer";
 type Severity = "urgent" | "warning" | "watch";
 type Certainty = "confirmed" | "inferred" | "unconfirmed";
 type Period = "today" | "since_last" | "earlier";
@@ -30,6 +30,9 @@ interface Alert {
   rule_id: string; evidence_quotes: string[];
   status: "new" | "acknowledged" | "resolved";
 }
+
+// 전화를 받지 않았거나(no_answer.missed) 거절했을 때(no_answer.declined). 대화가 없어 통화에 붙는다.
+interface CallAlert extends Omit<Alert, "session_id"> { session_id: null; call_id: string }
 
 interface SessionView {
   id: string; client_id: string; state: SessionState;
@@ -61,7 +64,7 @@ interface SessionView {
 | GET | `/api/sessions/{session_id}` | 없음 | `SessionView` | 404 |
 | POST | `/api/sessions/{session_id}/reply` | `{text}` (1~500자) | `SessionView` | 404, 409 끝난 세션, 422 |
 | POST | `/api/sessions/{session_id}/no-response` | 없음 | `SessionView` | 404, 409 끝난 세션 |
-| GET | `/api/alerts?client_id=` | 없음 | `Alert[]` (최근 것이 먼저) | 없음 |
+| GET | `/api/alerts?client_id=` | 없음 | `(CallAlert \| Alert)[]` (통화 알림 다음에 대화 알림. 각각 최근 것이 먼저) | 없음 |
 
 `reply`와 `no-response`의 응답에는 방금 생긴 AI 발화가 `turns` 끝에 붙어 있다.
 세션이 끝나면 `awaiting_reply`가 false가 되고, 서버가 뒤에서 사실 추출을 시작한다.
@@ -79,3 +82,6 @@ interface SessionView {
 - 응급 표현이 확실하면 고정 안내문을 말하고 `escalated`로 닫는다. 긴급(urgent) 알림이 생긴다.
 - 응급 표현이 애매하면 확인 질문을 한다. 대답이 분명한 부정이면 하던 대화로 돌아가고, 아니면 안내문으로 넘어간다.
 - 대답이 없으면(`no-response`) 한 번 다시 묻고, 두 번째에는 `no_answer`로 닫는다. 주의(watch) 알림이 생긴다.
+- 마무리 질문 전에 종료 버튼을 누르거나 "그만할게요"라고 하면 `stopped`로 닫는다. 그때까지 들은 답은 사실 추출과 변화 규칙에 그대로 쓴다.
+
+대화 중 요청(`reply`, `no-response`, `end`)과 전화의 `missed`, `decline`은 요청 수 제한(`REQUESTS_PER_MINUTE`)을 받지 않는다. 응급 답변이 막히면 안 되기 때문이다. 음성 요청(`/api/voice/`)은 다른 요청과 따로 센다.

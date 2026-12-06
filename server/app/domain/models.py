@@ -45,6 +45,7 @@ class SessionState(StrEnum):
     SCHEDULED = "scheduled"
     IN_PROGRESS = "in_progress"
     COMPLETED = "completed"
+    STOPPED = "stopped"
     ESCALATED = "escalated"
     NO_ANSWER = "no_answer"
 
@@ -260,6 +261,20 @@ class Alert(Strict):
     id: str
     client_id: str
     session_id: str
+    severity: Severity
+    source: AlertSource
+    rule_id: str
+    evidence_quotes: list[str] = []
+    status: AlertStatus = AlertStatus.NEW
+
+
+class CallAlert(Strict):
+    """An unanswered call has no conversation, so its alert belongs to the call."""
+
+    id: str
+    client_id: str
+    call_id: str
+    session_id: None = None
     severity: Severity
     source: AlertSource
     rule_id: str

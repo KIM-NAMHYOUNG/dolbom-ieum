@@ -20,7 +20,7 @@ type Conversation =
   | { kind: "session"; session: SessionView; request: "idle" | "pending" };
 const outcomes: Record<SessionState, string> = {
   scheduled: "안부가 예정되어 있어요.", in_progress: "안부를 나누고 있어요.",
-  completed: "안부를 마쳤어요.", escalated: "응급 안내로 마쳤어요.", no_answer: "대답이 없어 마쳤어요.",
+  completed: "안부를 마쳤어요.", stopped: "안부를 여기서 마쳤어요.", escalated: "응급 안내로 마쳤어요.", no_answer: "대답이 없어 마쳤어요.",
 };
 
 type Mode = "text" | "voice";

@@ -10,8 +10,8 @@ from threading import RLock
 from typing import Protocol
 
 from app.call_store import CallConflict, CallDetail, CallEvent, CallPersistence, CallRecord, CallStore
-from app.dialogue.service import CheckinService, UnknownClient
-from app.domain.models import SessionState
+from app.dialogue.service import CheckinService, UnknownAlert, UnknownClient, transition_alert
+from app.domain.models import AlertSource, AlertStatus, CallAlert, SessionState, Severity
 
 
 class TelephonyNotConfigured(Exception):
@@ -48,7 +48,7 @@ class InvalidCallSchedule(Exception):
     pass
 
 
-_TERMINAL = {'completed','no_answer','escalated','cancelled'}
+_TERMINAL = {'completed','stopped','no_answer','escalated','cancelled'}
 
 
 class CallService:
@@ -63,6 +63,8 @@ class CallService:
         # so raw session APIs cannot interleave between its staged turn and commit.
         saved_calls = database.all()
         self._active_links = {call.id: call.session_id for call in saved_calls if call.status not in _TERMINAL}
+        self._alerts = {call.id: call.alert for call in sorted(
+            (call for call in saved_calls if call.alert), key=lambda call: call.ended_at)}
         with checkin.store.lock:
             for call in saved_calls:
                 if call.session_id:
@@ -98,6 +100,25 @@ class CallService:
         else:
             links[call.id] = call.session_id
         self._active_links = links
+        if call.alert is not None:
+            self._alerts = {**self._alerts, call.id: call.alert}
+
+    def alerts(self, client_id=None) -> list[CallAlert]:
+        """Read the replace-only snapshot, so a phone turn waiting on the LLM never delays staff alerts."""
+        return [alert for alert in reversed(self._alerts.values()) if client_id in (None, alert.client_id)]
+
+    def update_alert(self, alert_id: str, status: AlertStatus) -> CallAlert:
+        with self.lock:
+            call_id = next((alert.call_id for alert in self._alerts.values() if alert.id == alert_id), None)
+            if call_id is None:
+                raise UnknownAlert(alert_id)
+            call = self._call(call_id)
+            alert = transition_alert(call.alert, status)
+            if alert is not call.alert:
+                updated = call.model_copy(update={'alert':alert,'revision':call.revision+1})
+                self.database.commit(updated,call.revision)
+                self._remember(updated)
+            return alert
 
     def status(self):
         return {'configured':False,'live_calling':False,'provider':'none',
@@ -148,6 +169,8 @@ class CallService:
         terminal = status in _TERMINAL
         finished = ('웹 음성 안부를 마쳤어요.' if call.mode == 'web'
                     else '모의 통화를 마쳤어요. 실제 전화 발신은 하지 않았어요.')
+        if status == 'stopped':
+            finished = '질문을 다 마치기 전에 안부를 끝냈어요.'
         note = (finished if terminal
                 else '연결된 안부의 대화 내용이 갱신됐어요.')
         return call.model_copy(update={'status':status,'revision':call.revision+1,'last_turn_index':index,
@@ -323,6 +346,8 @@ class CallService:
             updated = call.model_copy(update={'status':target,'revision':call.revision+1,
                 'ended_at':now if target in _TERMINAL else None,
                 'duration_seconds':0 if target in _TERMINAL else None,
+                'alert':CallAlert(id=self.new_id(),client_id=call.client_id,call_id=call.id,severity=Severity.WATCH,
+                                  source=AlertSource.NO_ANSWER,rule_id=f'no_answer.{event}') if target in _TERMINAL else None,
                 'events':[*call.events,self._event(event,note,now)]})
             self.database.commit(updated,call.revision)
             self._remember(updated)

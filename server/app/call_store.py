@@ -12,7 +12,7 @@ from sqlalchemy.pool import StaticPool
 from sqlmodel import Field, Session as DatabaseSession, SQLModel, create_engine, select, update
 from pydantic import AwareDatetime, Field as ModelField, model_validator
 
-from app.domain.models import Strict
+from app.domain.models import CallAlert, Strict
 from app.session_store import ConversationAlertRow, ConversationRow, SavedSession
 
 
@@ -29,7 +29,7 @@ class CallRecord(Strict):
     mode: Literal['demo', 'web'] = 'demo'
     provider: Literal['simulated', 'browser'] = 'simulated'
     direction: Literal['outbound'] = 'outbound'
-    status: Literal['queued', 'ringing', 'in_progress', 'completed', 'no_answer', 'escalated', 'cancelled'] = 'queued'
+    status: Literal['queued', 'ringing', 'in_progress', 'completed', 'stopped', 'no_answer', 'escalated', 'cancelled'] = 'queued'
     revision: int = ModelField(default=1, ge=1)
     session_id: str | None = None
     last_turn_index: int | None = None
@@ -41,6 +41,7 @@ class CallRecord(Strict):
     recording_status: Literal['not_recorded'] = 'not_recorded'
     recording_note: str = '모의 텍스트 통화로 녹음 파일이 없습니다.'
     events: list[CallEvent] = ModelField(default_factory=list)
+    alert: CallAlert | None = None
 
     @model_validator(mode='after')
     def matching_provider(self):

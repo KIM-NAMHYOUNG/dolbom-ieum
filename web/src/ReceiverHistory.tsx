@@ -52,7 +52,7 @@ function duration(call: CallRecord): string {
 
 export default function ReceiverHistory({ calls, clientId, loading, ready, busy, onRefresh }: Props) {
   const recent = calls.filter(call => call.mode === "web" && call.client_id === clientId &&
-    (call.status === "completed" || call.status === "escalated" || call.status === "cancelled" || call.status === "no_answer"))
+    (call.status === "completed" || call.status === "stopped" || call.status === "escalated" || call.status === "cancelled" || call.status === "no_answer"))
     .map(call => ({ call, ended: endTime(call) }))
     .sort((a, b) => Date.parse(b.ended ?? b.call.created_at) - Date.parse(a.ended ?? a.call.created_at))
     .slice(0, recentLimit);

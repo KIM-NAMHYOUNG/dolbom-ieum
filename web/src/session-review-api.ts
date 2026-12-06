@@ -67,7 +67,7 @@ function decodeReview(value: unknown, expectedId: string): InterviewReview {
   return {
     session_id: expectedId, client_id: str(data.client_id), alias: str(data.alias),
     started_at: timestamp(data.started_at), approved_at: timestamp(data.approved_at),
-    session_state: fromSet(data.session_state, ["scheduled", "in_progress", "completed", "escalated", "no_answer"]),
+    session_state: fromSet(data.session_state, ["scheduled", "in_progress", "completed", "stopped", "escalated", "no_answer"]),
     channel: data.channel == null ? null : fromSet(data.channel, ["web", "demo"]),
     status: fromSet(data.status, ["draft", "approved"]), revision: str(data.revision), note: str(data.note),
     can_edit: bool(data.can_edit), read_only_reason: optionalString(data.read_only_reason ?? null), rows,

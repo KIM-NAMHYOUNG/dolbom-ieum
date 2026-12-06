@@ -19,6 +19,7 @@ from app.store import SessionRecord
 
 router = APIRouter(prefix="/api", tags=["interview review"])
 Summary = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+ENDED_STATES = (SessionState.COMPLETED, SessionState.STOPPED, SessionState.ESCALATED, SessionState.NO_ANSWER)
 
 # Topics for the review table; the registry's coding labels are used by extraction.
 _REVIEW_LABELS = {
@@ -155,7 +156,7 @@ def _read_only_reason(record: SessionRecord, rows: list[InterviewRow]) -> str | 
     answered = any(row.answer is not None for row in rows)
     if record.session.state == SessionState.NO_ANSWER and not answered:
         return "응답이 없어 검토할 면담 내용이 없습니다."
-    if record.session.state not in (SessionState.COMPLETED, SessionState.ESCALATED, SessionState.NO_ANSWER):
+    if record.session.state not in ENDED_STATES:
         return "통화가 끝난 뒤 면담 기록을 검토할 수 있습니다."
     if record.extraction == "pending" or record.extracting:
         return "통화 내용을 정리하고 있습니다. 잠시 후 다시 확인해 주세요."
@@ -167,7 +168,7 @@ def _read_only_reason(record: SessionRecord, rows: list[InterviewRow]) -> str | 
 def list_review_status(record: SessionRecord, registry: Registry) -> Literal["pending", "draft", "approved"] | None:
     if record.interview_review:
         return record.interview_review.status.value
-    if record.session.state not in (SessionState.COMPLETED, SessionState.ESCALATED, SessionState.NO_ANSWER):
+    if record.session.state not in ENDED_STATES:
         return None
     return "pending" if _read_only_reason(record, _source_rows(record, registry)) is None else None
 

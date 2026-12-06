@@ -1,4 +1,4 @@
-export type SessionState = "scheduled" | "in_progress" | "completed" | "escalated" | "no_answer";
+export type SessionState = "scheduled" | "in_progress" | "completed" | "stopped" | "escalated" | "no_answer";
 export type Severity = "urgent" | "warning" | "watch";
 export type Certainty = "confirmed" | "inferred" | "unconfirmed";
 export type Period = "today" | "since_last" | "earlier";
@@ -26,7 +26,7 @@ export interface FactReviewState {
   reviews: { id: string; fact_index: number; original: Fact; replacement: Fact; reason: string; reviewed_at: string }[];
 }
 export interface Alert {
-  id: string; client_id: string; session_id: string;
+  id: string; client_id: string; session_id: string | null; call_id: string | null;
   severity: Severity; source: "emergency_rule" | "change_rule" | "no_answer";
   rule_id: string; evidence_quotes: string[];
   status: "new" | "acknowledged" | "resolved";
@@ -194,7 +194,8 @@ function parseSeverity(value: unknown): Severity { return literal(value, ["urgen
 function parseAlert(input: unknown): Alert {
   const v = record(input);
   return {
-    id: string(v.id), client_id: string(v.client_id), session_id: string(v.session_id), severity: parseSeverity(v.severity),
+    id: string(v.id), client_id: string(v.client_id), session_id: nullable(v.session_id, string),
+    call_id: nullable(v.call_id ?? null, string), severity: parseSeverity(v.severity),
     source: literal(v.source, ["emergency_rule", "change_rule", "no_answer"]), rule_id: string(v.rule_id),
     evidence_quotes: array(v.evidence_quotes, string), status: literal(v.status, ["new", "acknowledged", "resolved"]),
   };
@@ -250,7 +251,7 @@ function parseMeetingDraft(input: unknown): MeetingDraft {
 export function parseSession(input: unknown): SessionView {
   const v = record(input);
   return {
-    id: string(v.id), client_id: string(v.client_id), state: literal(v.state, ["scheduled", "in_progress", "completed", "escalated", "no_answer"]),
+    id: string(v.id), client_id: string(v.client_id), state: literal(v.state, ["scheduled", "in_progress", "completed", "stopped", "escalated", "no_answer"]),
     started_at: nullable(v.started_at, string), ended_at: nullable(v.ended_at, string), turns: array(v.turns, parseTurn),
     awaiting_reply: boolean(v.awaiting_reply), alerts: array(v.alerts, parseAlert), facts: array(v.facts, parseFact),
     rejected_facts: number(v.rejected_facts), extraction: literal(v.extraction, ["not_started", "pending", "done", "failed", "skipped"]),

@@ -9,7 +9,7 @@ from app.dialogue.service import (
     CheckinService, InvalidAlertTransition, InvalidExtractionRetry, InvalidReply,
     UnknownAlert, UnknownClient, UnknownSession,
 )
-from app.domain.models import Alert, AlertStatus, Strict, UpcomingCheckin
+from app.domain.models import Alert, AlertStatus, CallAlert, Strict, UpcomingCheckin
 
 router = APIRouter(prefix="/api")
 
@@ -132,9 +132,12 @@ def retry_extraction(session_id: str, request: Request, background: BackgroundTa
 
 @router.get("/alerts")
 def alerts(request: Request, client_id: str | None = None):
-    return service(request).alerts(client_id)
+    calls = request.app.state.call_service.alerts(client_id)
+    return [*(alert.model_dump(mode="json") for alert in calls), *service(request).alerts(client_id)]
 
 
-@router.patch("/alerts/{alert_id}", response_model=Alert)
+@router.patch("/alerts/{alert_id}", response_model=Alert | CallAlert)
 def update_alert(alert_id: str, body: AlertStatusRequest, request: Request):
-    return invoke(service(request).update_alert, alert_id, body.status)
+    phone = request.app.state.call_service
+    owner = phone if any(alert.id == alert_id for alert in phone.alerts()) else service(request)
+    return invoke(owner.update_alert, alert_id, body.status)

@@ -3,7 +3,7 @@ import type { Dispatch, SetStateAction } from "react";
 import { apiErrorMessage, getAlerts, updateAlertStatus } from "./api";
 import type { Alert, DomainSpec, Severity, SupportPlan } from "./api";
 import { alertStatusLabels, formatFactValue, severityLabels, sourceLabels } from "./presentation";
-import { staffLink } from "./route";
+import { callsLink, staffLink } from "./route";
 
 const severities: Severity[] = ["urgent", "warning", "watch"];
 const emergencyLabels: Record<string, string> = {
@@ -14,7 +14,10 @@ const emergencyLabels: Record<string, string> = {
 };
 
 function ruleLabel(alert: Alert, domains: DomainSpec[]): string | null {
-  if (alert.source === "no_answer") return "다시 물은 뒤에도 응답 없음";
+  if (alert.source === "no_answer") {
+    if (alert.rule_id === "no_answer.missed") return "안부 전화를 받지 않음";
+    return alert.rule_id === "no_answer.declined" ? "안부 전화를 거절함" : "다시 물은 뒤에도 응답 없음";
+  }
   if (alert.source === "emergency_rule") {
     const [, category] = alert.rule_id.split(".");
     const label = emergencyLabels[category];
@@ -36,7 +39,7 @@ function ruleLabel(alert: Alert, domains: DomainSpec[]): string | null {
 
 export function AlertCard({ alert, domains, details }: {
   alert: Alert; domains: DomainSpec[];
-  details?: { alias: string; busy: boolean; onAdvance: () => void; onOpenSession: () => void };
+  details?: { alias: string; busy: boolean; onAdvance: () => void; onOpenSession: (sessionId: string) => void };
 }) {
   const rule = ruleLabel(alert, domains);
   return <article className={`alert-card severity-${alert.severity}`} data-source={alert.source}>
@@ -58,7 +61,8 @@ export function AlertCard({ alert, domains, details }: {
         {rule && <p className="alert-rule-source">규칙 코드 <code>{alert.rule_id}</code></p>}
       </details>}
     {details && <div className="alert-actions">
-      <a href={staffLink(alert.session_id)} onClick={details.onOpenSession}>안부 기록 보기</a>
+      {alert.session_id === null ? <a href={callsLink({ callId: alert.call_id })}>통화 내역 보기</a>
+        : <a href={staffLink(alert.session_id)} onClick={() => details.onOpenSession(alert.session_id!)}>안부 기록 보기</a>}
       {alert.status !== "resolved" && <button type="button" className="secondary" disabled={details.busy} onClick={details.onAdvance}>
         {alert.status === "new" ? "확인" : "조치 완료"}
       </button>}
@@ -144,7 +148,7 @@ export default function AlertInbox({ plans, domains, alerts, setAlerts, revision
               alias: plans.find((plan) => plan.client.id === alert.client_id)?.client.alias ?? alert.client_id,
               busy: saving || loading || loadError !== null,
               onAdvance: () => void advance(alert),
-              onOpenSession: () => onOpenSession(alert.session_id),
+              onOpenSession,
             }} />
           </li>)}
         </ul>

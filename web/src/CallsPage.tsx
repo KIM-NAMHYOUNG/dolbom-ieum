@@ -22,7 +22,7 @@ type HistoryResult = { data: CallHistoryRow[]; reservations?: "checking" | "part
 type Directory = { names: Map<string, string> } | { error: string };
 const filters: { value: CallFilter; label: string }[] = [
   { value: "all", label: "전체" }, { value: "finished", label: "완료" }, { value: "scheduled", label: "예약" },
-  { value: "active", label: "진행 중" }, { value: "missed", label: "부재·무응답" }, { value: "cancelled", label: "취소" },
+  { value: "active", label: "진행 중" }, { value: "missed", label: "미완료" }, { value: "cancelled", label: "취소" },
 ];
 const dayFormat = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric", weekday: "short" });
 const clockFormat = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });

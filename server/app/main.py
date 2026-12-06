@@ -1,3 +1,4 @@
+import re
 import secrets
 import asyncio
 import httpx
@@ -52,6 +53,8 @@ from app.questionnaire import load_question_bank
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 WEB_DIST = PROJECT_ROOT / "web" / "dist"
+# Any of these can carry or raise an alert. Starting a conversation stays limited, which bounds them.
+CONVERSATION_TURN = re.compile(r"/api/(?:sessions|calls)/[^/]+/(?:reply|no-response|end|missed|decline)")
 
 
 class SpeechRequest(BaseModel):
@@ -73,6 +76,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
             raise ValueError("OPENAI_API_KEY is required for the openai provider")
         application.state.settings = config
         application.state.rate_limiter = ApiRateLimiter(config.requests_per_minute)
+        application.state.voice_rate_limiter = ApiRateLimiter(config.requests_per_minute)
         application.state.registry = load_registry(PROJECT_ROOT / "data" / "domains.yaml")
         data = PROJECT_ROOT / "data"
         application.state.question_bank = load_question_bank(data / "question-references.yaml", application.state.registry)
@@ -242,8 +246,12 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
                     status_code=401,
                     headers={"WWW-Authenticate": 'Basic realm="DolbomIeum"'},
                 )
-        if request.url.path.startswith("/api/") and request.method in ("POST", "PATCH", "DELETE", "PUT"):
-            retry_after = request.app.state.rate_limiter.check()
+        path = request.url.path
+        if (path.startswith("/api/") and request.method in ("POST", "PATCH", "DELETE", "PUT")
+                and not CONVERSATION_TURN.fullmatch(path)):
+            state = request.app.state
+            limiter = state.voice_rate_limiter if path.startswith("/api/voice/") else state.rate_limiter
+            retry_after = limiter.check()
             if retry_after:
                 return JSONResponse({"detail": "요청이 많아요. 잠시 후 다시 시도해 주세요."}, status_code=429,
                                     headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"})

@@ -116,6 +116,7 @@ export default function StaffPage({ sessionId }: { sessionId: string | null }) {
 
   const alertsBySession = new Map<string, Alert[]>();
   for (const alert of inboxAlerts ?? []) {
+    if (alert.session_id === null) continue;
     const group = alertsBySession.get(alert.session_id);
     if (group) group.push(alert);
     else alertsBySession.set(alert.session_id, [alert]);

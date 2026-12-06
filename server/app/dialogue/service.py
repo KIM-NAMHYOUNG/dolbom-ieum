@@ -12,7 +12,7 @@ from app.dialogue.preparation import PreparationConflict, ReplyPreparations
 from app.dialogue.natural_fastpath import anticipated_acknowledgments
 from app.domain.changes import KOREA_TIME, evaluate_changes
 from app.domain.models import (
-    Alert, AlertSource, AlertStatus, Session, SessionState, Speaker, Turn, UpcomingCheckin, Weekday,
+    Alert, AlertSource, AlertStatus, CallAlert, Session, SessionState, Speaker, Turn, UpcomingCheckin, Weekday,
 )
 from app.domain.registry import Registry
 from app.facts.checks import screen
@@ -48,6 +48,18 @@ class InvalidAlertTransition(Exception):
 
 class InvalidExtractionRetry(Exception):
     pass
+
+
+def transition_alert[A: (Alert, CallAlert)](alert: A, status: AlertStatus) -> A:
+    if alert.status == status:
+        return alert
+    following = {
+        AlertStatus.NEW: AlertStatus.ACKNOWLEDGED,
+        AlertStatus.ACKNOWLEDGED: AlertStatus.RESOLVED,
+    }
+    if following.get(alert.status) != status:
+        raise InvalidAlertTransition(alert.id)
+    return alert.model_copy(update={"status": status})
 
 
 class CheckinService:
@@ -138,10 +150,11 @@ class CheckinService:
         record.alert_ids.append(alert.id)
 
     def _completed(self, client_id: str) -> list[SessionRecord]:
+        # A fall or skipped meal reported before stopping early still counts toward change rules.
         return sorted(
             (r for r in self.store.sessions.values()
              if r.session.client_id == client_id and r.session.ended_at is not None
-             and r.session.state == SessionState.COMPLETED),
+             and r.session.state in (SessionState.COMPLETED, SessionState.STOPPED)),
             key=lambda r: r.session.ended_at,
         )
 
@@ -367,17 +380,10 @@ class CheckinService:
                 alert = self.store.alerts.get(alert_id)
                 if alert is None:
                     raise UnknownAlert(alert_id)
-                if alert.status == status:
-                    return alert
-                next_status = {
-                    AlertStatus.NEW: AlertStatus.ACKNOWLEDGED,
-                    AlertStatus.ACKNOWLEDGED: AlertStatus.RESOLVED,
-                }
-                if next_status.get(alert.status) != status:
-                    raise InvalidAlertTransition(alert_id)
-                with self.store.transaction(alert.session_id):
-                    updated = alert.model_copy(update={"status": status})
-                    self.store.alerts[alert_id] = updated
+                updated = transition_alert(alert, status)
+                if updated is not alert:
+                    with self.store.transaction(alert.session_id):
+                        self.store.alerts[alert_id] = updated
                 return updated
 
     def retry_extraction(self, session_id: str) -> SessionView:

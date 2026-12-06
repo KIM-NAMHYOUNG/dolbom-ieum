@@ -10,6 +10,7 @@ const categories: Record<CallHistoryRow["state"], ContactCategory> = {
   in_progress: "active",
   completed: "finished",
   escalated: "finished",
+  stopped: "missed",
   no_answer: "missed",
   cancelled: "cancelled",
 };

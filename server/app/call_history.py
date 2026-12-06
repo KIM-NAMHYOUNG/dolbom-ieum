@@ -18,7 +18,7 @@ class HistoryRow(Strict):
     alias: str
     channel: Literal["web", "demo", "checkin"]
     occurred_at: datetime | None
-    state: Literal["scheduled", "queued", "ringing", "in_progress", "completed", "escalated", "no_answer", "cancelled"]
+    state: Literal["scheduled", "queued", "ringing", "in_progress", "completed", "stopped", "escalated", "no_answer", "cancelled"]
     review_status: Literal["pending", "draft", "approved"] | None
 
 

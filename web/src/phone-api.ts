@@ -5,7 +5,7 @@ function request<T>(options: HttpRequest & { parse: (input: unknown) => T }): Pr
   return requestJson({ ...options, timeoutMs: 12_000 });
 }
 
-export type CallStatus = "queued" | "ringing" | "in_progress" | "completed" | "no_answer" | "escalated" | "cancelled";
+export type CallStatus = "queued" | "ringing" | "in_progress" | "completed" | "stopped" | "no_answer" | "escalated" | "cancelled";
 export interface PhoneStatus {
   configured: boolean;
   live_calling: boolean;
@@ -69,7 +69,7 @@ function parseCall(input: unknown): CallRecord {
   if ((mode === "web") !== (provider === "browser")) invalid();
   return {
     id: text(v.id), client_id: text(v.client_id), mode, provider, direction: literal(v.direction, ["outbound"]),
-    status: literal(v.status, ["queued", "ringing", "in_progress", "completed", "no_answer", "escalated", "cancelled"]),
+    status: literal(v.status, ["queued", "ringing", "in_progress", "completed", "stopped", "no_answer", "escalated", "cancelled"]),
     revision, session_id: nullable(v.session_id, text), created_at: timestamp(v.created_at),
     scheduled_for: v.scheduled_for == null ? null : timestamp(v.scheduled_for),
     started_at: nullable(v.started_at, timestamp), ended_at: nullable(v.ended_at, timestamp),
@@ -105,7 +105,7 @@ export const getCallHistory = (signal?: AbortSignal) => request({
     return {
       call_id: callId, session_id: sessionId, client_id: text(row.client_id), alias: text(row.alias),
       channel: literal(row.channel, ["web", "demo", "checkin"]), occurred_at: nullable(row.occurred_at, timestamp),
-      state: literal(row.state, ["scheduled", "queued", "ringing", "in_progress", "completed", "escalated", "no_answer", "cancelled"]),
+      state: literal(row.state, ["scheduled", "queued", "ringing", "in_progress", "completed", "stopped", "escalated", "no_answer", "cancelled"]),
       review_status: nullable(row.review_status, value => literal(value, ["pending", "draft", "approved"])),
     };
   }),

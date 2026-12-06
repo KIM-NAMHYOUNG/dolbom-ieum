@@ -7,7 +7,7 @@ test("finished calls and scheduled calls are separate from active, missed and ca
     finished: ["completed", "escalated"],
     scheduled: ["scheduled"],
     active: ["queued", "ringing", "in_progress"],
-    missed: ["no_answer"],
+    missed: ["no_answer", "stopped"],
     cancelled: ["cancelled"],
   };
   for (const [category, states] of Object.entries(expected)) {

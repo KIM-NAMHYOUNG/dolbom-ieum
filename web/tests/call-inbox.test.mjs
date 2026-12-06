@@ -66,6 +66,7 @@ test("status text stays quiet except for review and escalation", () => {
   assert.deepEqual(rowStatus(row({ review_status: "approved" })), {
     chips: [], text: "승인 완료 · 통화 완료", dim: false,
   });
+  assert.equal(rowStatus(row({ review_status: "pending", state: "stopped" })).text, "중간 종료");
   assert.equal(rowStatus(row({ call_id: "x", session_id: null, state: "cancelled" })).text, "취소 · 면담 없음");
   assert.equal(rowStatus(row({ call_id: "x", session_id: null, state: "cancelled" })).dim, true);
   assert.equal(reviewAction(row({ review_status: "draft" })), "검토하기");

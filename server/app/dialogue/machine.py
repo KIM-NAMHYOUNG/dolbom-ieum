@@ -151,6 +151,12 @@ def entry(phase: ResumePhase, agenda) -> Say:
     raise DialogueEnded()
 
 
+def stop(phase: ResumePhase) -> tuple[DialogueState, list[Action]]:
+    # By the closing prompt every question has been asked.
+    outcome = SessionState.COMPLETED if isinstance(phase, Closing) else SessionState.STOPPED
+    return DialogueState(Ended(outcome)), [Say(SayKind.GOODBYE)]
+
+
 def escalate(category, quote, rule_id) -> tuple[DialogueState, list[Action]]:
     return DialogueState(Ended(SessionState.ESCALATED)), [
         Say(SayKind.EMERGENCY_GUIDANCE, category=category),
@@ -166,7 +172,7 @@ def step(state: DialogueState, event: ElderSaid | NoResponse | EndRequested, age
     if isinstance(event, EndRequested):
         if isinstance(phase, Confirming):
             return escalate(phase.category, phase.trigger_quote, f"emergency.{phase.category}.ended")
-        return DialogueState(Ended(SessionState.COMPLETED)), [Say(SayKind.GOODBYE)]
+        return stop(phase)
     if isinstance(event, ElderSaid):
         if isinstance(phase, Confirming):
             if event.hit is not None or not event.negative:
@@ -187,7 +193,7 @@ def step(state: DialogueState, event: ElderSaid | NoResponse | EndRequested, age
                 Say(SayKind.EMERGENCY_CONFIRM, category=event.hit.category)
             ]
         if event.intent == "stop":
-            return DialogueState(Ended(SessionState.COMPLETED)), [Say(SayKind.GOODBYE)]
+            return stop(phase)
         if event.intent in ("repeat", "wait"):
             repeated = entry(phase, agenda)
             return DialogueState(phase, clarified=state.clarified), [replace(

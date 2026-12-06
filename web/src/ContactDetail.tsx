@@ -47,7 +47,7 @@ export default function ContactDetail({ row, clientId, filter, day }: Props) {
   const scheduled = row.state === "scheduled";
   const when = scheduled ? details?.scheduledFor ?? row.occurred_at : row.occurred_at;
   const canReceive = row.channel === "web" && (scheduled || contactCategory(row.state) === "active");
-  const hasRecord = row.session_id && (row.review_status || row.state === "completed" || row.state === "escalated");
+  const hasRecord = row.session_id && (row.review_status || row.state === "completed" || row.state === "stopped" || row.state === "escalated");
 
   return <article className="cl-doc">
     <header className="cl-identity">

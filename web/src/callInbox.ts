@@ -19,6 +19,7 @@ const ACTIVE = new Set(["queued", "ringing", "in_progress", "scheduled"]);
 
 const RESULT_LABELS: Record<CallHistoryRow["state"], string> = {
   completed: "완료",
+  stopped: "중간 종료",
   escalated: "응급 안내 후 종료",
   no_answer: "무응답",
   cancelled: "취소",
@@ -110,6 +111,7 @@ export function rowStatus(row: CallHistoryRow): RowStatus {
 
   if (row.state === "escalated") chips.push({ tone: "sos", label: "응급 안내 후 종료" });
   else if (row.state === "completed") parts.push("통화 완료");
+  else if (row.state === "stopped") parts.push("중간 종료");
   else if (row.state === "no_answer") parts.push("무응답");
   else if (row.state === "cancelled") parts.push("취소");
   else if (row.state === "scheduled") parts.push("예정");

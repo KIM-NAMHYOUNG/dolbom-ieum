@@ -1,0 +1,196 @@
+# 서로 다른 세 가구의 생활과 이전 안부를 이어 보는 가상 면담 기록.
+# question은 domains.yaml의 question_items에 등록된 문구를 쓴다.
+clients:
+  - client:
+      id: demo-care-01
+      alias: 김영희 어르신 (시연)
+      age_band: 70대 후반
+      living: 혼자 거주. 가까이 사는 언니와 시장에 다님.
+      baseline_adl: {외출: 가까운 시장까지 걸어 다님, 가사: 일상 빨래를 직접 함}
+    goals: [시장과 공원에 다니는 생활을 이어 간다, 몸을 숙일 때 불편한 집안일을 확인한다]
+    services: []
+    medications: []
+    focus_domains: [mobility, mood, hygiene, housework]
+    checkin_weekdays: [tuesday, friday]
+  - client:
+      id: demo-care-02
+      alias: 이정호 어르신 (시연)
+      age_band: 80대 초반
+      living: 혼자 거주. 평일에 복지관에서 도시락을 받음.
+      baseline_adl: {식사: 도시락을 직접 데워 먹음, 복약: 아침 식탁 옆 약통을 사용함}
+    goals: [평일 점심을 거르지 않는다, 식사와 아침 약을 함께 챙긴다]
+    services: [{kind: 식사 배달, provider: 시연 복지관, per_week: 5}]
+    medications: [{name: 정기 복용약, schedule: 아침 식후}]
+    focus_domains: [meal, medication, service_use]
+    checkin_weekdays: [monday, friday]
+  - client:
+      id: demo-care-03
+      alias: 박순자 어르신 (시연)
+      age_band: 70대 초반
+      living: 배우자와 거주. 오후에 함께 단지 안을 산책함.
+      baseline_adl: {이동: 실내를 혼자 걸어 다님, 외출: 배우자와 함께 산책함}
+    goals: [집 안에서 안전하게 이동한다, 수면과 낮 활동의 변화를 살핀다]
+    services: []
+    medications: []
+    focus_domains: [fall_safety, mobility, sleep]
+    checkin_weekdays: [wednesday, friday]
+
+visits:
+  - id: demo-care-01-recent
+    client_id: demo-care-01
+    hours_ago: 2
+    review: pending
+    note: ""
+    exchanges:
+      - domain: mood
+        item: mood
+        question: 요즘 기분은 어떠세요?
+        answer: 요즘 기분 좋아요. 언니랑 시장 가서 같이 국수도 먹었거든요.
+        value: 1
+        certainty: confirmed
+      - domain: mobility
+        item: outings
+        question: 지난번 통화 이후로 바깥에 몇 번 나가셨어요?
+        answer: 시장도 가고 공원도 갔어요. 한 네 번 나간 것 같아요.
+        value: 4
+        certainty: inferred
+      - domain: hygiene
+        item: bathing_difficulty
+        question: 요즘 씻으실 때 불편한 건 없으세요?
+        answer: 발 씻을 때 몸을 숙이는 게 요즘 너무 힘들어요. 세수는 괜찮고요.
+        value: true
+        certainty: confirmed
+      - domain: housework
+        item: needs_help
+        question: 청소나 빨래는 하실 만하세요?
+        answer: 작은 빨래는 할 만해요. 이불 빨래만큼은 혼자 못 해서 언니한테 부탁해요.
+        value: true
+        certainty: confirmed
+
+  - id: demo-care-02-recent
+    client_id: demo-care-02
+    hours_ago: 4
+    review: pending
+    note: ""
+    exchanges:
+      - domain: service_use
+        item: service_received
+        question: 이번 주에 식사 배달은 잘 받으셨어요?
+        answer: 네, 이번 주에도 점심때 되면 도시락이 잘 와요. 오늘은 생선이 들었더라고요.
+        value: true
+        certainty: confirmed
+      - domain: meal
+        item: meals_per_day
+        question: 요즘 하루에 몇 끼 정도 드세요?
+        answer: 아침엔 죽을 조금 먹고요, 점심은 도시락, 저녁은 집에서 먹어요. 하루 세 끼예요.
+        value: 3
+        certainty: confirmed
+      - domain: medication
+        item: missed_dose
+        question: 오늘 드셔야 할 약은 챙겨 드셨어요?
+        answer: 오늘 아침 약을 먹었는지 잘 기억이 안 나요.
+        value: null
+        certainty: unconfirmed
+        period: today
+
+  - id: demo-care-03-recent
+    client_id: demo-care-03
+    hours_ago: 6
+    review: draft
+    note: 욕실 앞 발매트에 발이 걸렸으나 넘어지지는 않았다고 함. 다음 안부에서 같은 일이 다시 있었는지 확인할 예정.
+    exchanges:
+      - domain: fall_safety
+        item: near_fall
+        question: 넘어질 뻔하신 적은 있으세요?
+        answer: 어제 욕실에서 나오다가 발매트 끝에 걸렸어요. 문틀을 잡아서 넘어지진 않았어요.
+        value: true
+        certainty: confirmed
+      - domain: fall_safety
+        item: fell
+        question: 지난번 통화 이후로 넘어지신 적은 없으세요?
+        answer: 네, 바닥에 넘어진 적은 한 번도 없어요.
+        value: false
+        certainty: confirmed
+      - domain: sleep
+        item: sleep_quality
+        question: 어젯밤에는 잘 주무셨어요?
+        answer: 어젯밤엔 푹 잤어요. 아침에 눈뜨니까 평소 일어날 시간이더라고요.
+        value: 1
+        certainty: confirmed
+        period: today
+
+  - id: demo-care-01-previous
+    client_id: demo-care-01
+    hours_ago: 74
+    review: approved
+    note: 시장과 도서관에 한 번씩 다녀옴. 다음 통화에서 외출 횟수와 집안일을 이어서 확인하기로 함.
+    exchanges:
+      - domain: mobility
+        item: outings
+        question: 지난번 통화 이후로 바깥에 몇 번 나가셨어요?
+        answer: 두 번 나갔어요. 한 번은 시장에, 한 번은 책 반납하러 도서관에 갔어요.
+        value: 2
+        certainty: confirmed
+      - domain: mood
+        item: mood
+        question: 요즘 기분은 어떠세요?
+        answer: 기분은 보통이에요. 특별한 일 없이 지냈어요.
+        value: 2
+        certainty: confirmed
+      - domain: housework
+        item: needs_help
+        question: 청소나 빨래는 하실 만하세요?
+        answer: 이번에는 빨래가 적었어요. 방도 쓸고 빨래도 도움 없이 다 했어요.
+        value: false
+        certainty: confirmed
+
+  - id: demo-care-02-previous
+    client_id: demo-care-02
+    hours_ago: 100
+    review: draft
+    note: 아침을 거르는 날이 있어 하루 두 끼라고 함. 다음 통화에서 아침 식사 여부를 다시 확인할 예정.
+    exchanges:
+      - domain: meal
+        item: meals_per_day
+        question: 요즘 하루에 몇 끼 정도 드세요?
+        answer: 아침은 자꾸 거르게 돼요. 요 며칠은 점심하고 저녁, 두 끼 먹었어요.
+        value: 2
+        certainty: confirmed
+      - domain: meal
+        item: appetite
+        question: 입맛은 평소랑 비슷하세요?
+        answer: 평소보다 입맛이 없어요. 밥을 담아도 조금 남겨요.
+        value: 평소보다 적음
+        certainty: confirmed
+      - domain: service_use
+        item: service_received
+        question: 이번 주에 식사 배달은 잘 받으셨어요?
+        answer: 도시락은 잘 받았어요. 덕분에 점심은 빼먹지 않아요.
+        value: true
+        certainty: confirmed
+
+  - id: demo-care-03-previous
+    client_id: demo-care-03
+    hours_ago: 54
+    review: approved
+    note: 집 안에서는 도움 없이 걷고 배우자와 두 차례 산책했다고 함. 어젯밤에는 자주 깨서 잘 못 잤다고 함.
+    exchanges:
+      - domain: mobility
+        item: walking_difficulty
+        question: 요즘 집 안에서 다니실 때는 어떠세요?
+        answer: 방에서 부엌까지는 누구 도움 없이 혼자 잘 걸어요.
+        value: 1
+        certainty: confirmed
+      - domain: mobility
+        item: outings
+        question: 지난번 통화 이후로 바깥에 몇 번 나가셨어요?
+        answer: 남편이랑 단지 한 바퀴씩, 이틀에 걸쳐 두 번 나갔어요.
+        value: 2
+        certainty: confirmed
+      - domain: sleep
+        item: sleep_quality
+        question: 어젯밤에는 잘 주무셨어요?
+        answer: 어젯밤은 잘 못 잤어요. 자꾸 깨서 시계만 봤네요.
+        value: 3
+        certainty: confirmed
+        period: today

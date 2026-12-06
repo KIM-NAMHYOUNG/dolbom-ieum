@@ -1,27 +1,42 @@
 # 척도 항목은 숫자가 클수록 상태가 나쁘다. 그래서 increase 규칙은 악화를, decrease 규칙은 횟수가 줄어든 것을 뜻한다.
-# questions는 v0.1에서 적힌 순서대로 묻는다.
+# 각 영역의 첫 질문은 기본 질문이다. 추세 규칙의 sessions는 비교할 관찰값 수다.
+# question_items는 실제로 확인하는 항목이 있는 질문만 연결한다. 목록에 남아 있는 대화용 질문은 항목 추출에 사용하지 않는다.
 domains:
   - id: meal
     label: 식사
+    question_item: meals_per_day
     adl: [ADL 식사하기, IADL 식사 준비]
     questions:
-      - 오늘 아침은 드셨어요? 뭘 드셨어요?
       - 요즘 하루에 몇 끼 정도 드세요?
+      - 오늘 아침은 드셨어요? 뭘 드셨어요?
       - 입맛은 평소랑 비슷하세요?
+    question_items:
+      요즘 하루에 몇 끼 정도 드세요?: meals_per_day
+      입맛은 평소랑 비슷하세요?: appetite
     items:
       - {kind: count, key: meals_per_day, label: 하루 끼니 수, unit: 끼, min: 0, max: 3}
       - {kind: choice, key: appetite, label: 입맛, options: [평소보다 적음, 평소와 같음, 평소보다 많음]}
     rules:
-      - {kind: decrease, id: meal-fewer-meals, item: meals_per_day, sessions: 2, severity: watch}
+      - {kind: decrease, id: meal-fewer-meals, item: meals_per_day, sessions: 3, severity: watch}
       - {kind: event, id: meal-low-appetite, item: appetite, equals: 평소보다 적음, occurrences: 2, severity: watch}
 
   - id: medication
     label: 복약
+    question_item: missed_dose
     adl: [IADL 약 복용 관리]
     questions:
       - 오늘 드셔야 할 약은 챙겨 드셨어요?
       - 요즘 약 드시는 걸 깜빡하신 적이 있으세요?
       - 약 드시고 불편하신 건 없으셨어요?
+      - 저녁에 드시기로 한 약은 요즘 잘 챙겨 드세요?
+      - 아침과 저녁에 드시기로 한 약은 요즘 잘 챙겨 드세요?
+      - 요즘 드시는 약이 있다면 빠뜨린 적은 없으세요?
+    question_items:
+      오늘 드셔야 할 약은 챙겨 드셨어요?: missed_dose
+      요즘 약 드시는 걸 깜빡하신 적이 있으세요?: missed_dose
+      저녁에 드시기로 한 약은 요즘 잘 챙겨 드세요?: missed_dose
+      아침과 저녁에 드시기로 한 약은 요즘 잘 챙겨 드세요?: missed_dose
+      요즘 드시는 약이 있다면 빠뜨린 적은 없으세요?: missed_dose
     items:
       - {kind: bool, key: missed_dose, label: 약을 거름}
     rules:
@@ -29,11 +44,16 @@ domains:
 
   - id: mobility
     label: 이동·활동
+    question_item: outings
     adl: [ADL 이동, ADL 보행, IADL 외출]
     questions:
       - 지난번 통화 이후로 바깥에 몇 번 나가셨어요?
       - 걸으실 때 불편한 데는 없으세요?
       - 요즘 집 안에서 다니실 때는 어떠세요?
+    question_items:
+      지난번 통화 이후로 바깥에 몇 번 나가셨어요?: outings
+      걸으실 때 불편한 데는 없으세요?: walking_difficulty
+      요즘 집 안에서 다니실 때는 어떠세요?: walking_difficulty
     items:
       - {kind: count, key: outings, label: 외출 횟수, unit: 회, min: 0, max: 14}
       - {kind: scale, key: walking_difficulty, label: 걷기 어려움, min: 1, max: 3, anchors: {1: 혼자 잘 걸음, 2: 조금 불편함, 3: 도움이 필요함}}
@@ -43,11 +63,15 @@ domains:
 
   - id: pain
     label: 통증
+    question_item: pain_level
     adl: []
     questions:
       - 요즘 아프신 데는 없으세요?
       - 아프신 게 지난번보다 어떠세요?
       - 아파서 하시기 어려운 일이 있으세요?
+    question_items:
+      요즘 아프신 데는 없으세요?: pain_level
+      아프신 게 지난번보다 어떠세요?: pain_level
     items:
       - {kind: scale, key: pain_level, label: 통증 정도, min: 0, max: 3, anchors: {0: 없음, 1: 조금, 2: 꽤 아픔, 3: 많이 아픔}}
     rules:
@@ -55,11 +79,15 @@ domains:
 
   - id: mood
     label: 기분
+    question_item: mood
     adl: []
     questions:
       - 요즘 기분은 어떠세요?
       - 혼자 계실 때 적적하지는 않으세요?
       - 요즘 즐거우셨던 일이 있으세요?
+    question_items:
+      요즘 기분은 어떠세요?: mood
+      혼자 계실 때 적적하지는 않으세요?: lonely
     items:
       - {kind: scale, key: mood, label: 기분, min: 1, max: 3, anchors: {1: 좋음, 2: 보통, 3: 우울하거나 힘듦}}
       - {kind: bool, key: lonely, label: 외로움을 말함}
@@ -69,10 +97,16 @@ domains:
 
   - id: sleep
     label: 수면
+    question_item: sleep_quality
     adl: []
     questions:
       - 어젯밤에는 잘 주무셨어요?
       - 밤에 자다가 자주 깨세요?
+      - 아침에 일어나시면 개운하세요?
+    question_items:
+      어젯밤에는 잘 주무셨어요?: sleep_quality
+      밤에 자다가 자주 깨세요?: sleep_quality
+      아침에 일어나시면 개운하세요?: sleep_quality
     items:
       - {kind: scale, key: sleep_quality, label: 수면, min: 1, max: 3, anchors: {1: 잘 잠, 2: 보통, 3: 잘 못 잠}}
     rules:
@@ -80,10 +114,14 @@ domains:
 
   - id: hygiene
     label: 위생
+    question_item: bathing_difficulty
     adl: [ADL 목욕, ADL 몸단장, ADL 화장실 사용]
     questions:
       - 요즘 씻으실 때 불편한 건 없으세요?
       - 화장실 다니실 때는 괜찮으세요?
+      - 세수하거나 양치하실 때는 어떠세요?
+    question_items:
+      요즘 씻으실 때 불편한 건 없으세요?: bathing_difficulty
     items:
       - {kind: bool, key: bathing_difficulty, label: 씻기 어려움}
     rules:
@@ -91,10 +129,16 @@ domains:
 
   - id: housework
     label: 가사
+    question_item: needs_help
     adl: [IADL 청소, IADL 빨래, IADL 장보기]
     questions:
       - 청소나 빨래는 하실 만하세요?
       - 장 보러 가시는 건 어떠세요?
+      - 혼자 하기 힘든 집안일이 있으세요?
+    question_items:
+      청소나 빨래는 하실 만하세요?: needs_help
+      장 보러 가시는 건 어떠세요?: needs_help
+      혼자 하기 힘든 집안일이 있으세요?: needs_help
     items:
       - {kind: bool, key: needs_help, label: 집안일에 도움이 필요함}
     rules:
@@ -102,10 +146,33 @@ domains:
 
   - id: service_use
     label: 서비스 이용
+    question_item: service_received
     adl: []
     questions:
       - 이번 주에 도시락이나 요양보호사 선생님은 잘 오셨어요?
       - 받으시는 서비스는 마음에 드세요?
+      - 도움이 필요했는데 받지 못한 서비스가 있으세요?
+      - 이번 주에 식사 배달은 잘 받으셨어요?
+      - 이번 주에 방문 요양 선생님은 잘 오셨어요?
+      - 이번 주에 이동 지원 서비스는 잘 이용하셨어요?
+      - 이번 주에 방문 운동 선생님은 잘 오셨어요?
+      - 이번 주에 안부 확인 연락은 잘 받으셨어요?
+      - 이번 주에 정서 지원 상담은 잘 받으셨어요?
+      - 이번 주에 가사 지원 서비스는 잘 받으셨어요?
+      - 이번 주에 연계된 서비스는 잘 받으셨어요?
+      - 받기로 한 돌봄 서비스가 있다면 이번 주에는 잘 받으셨어요?
+    question_items:
+      이번 주에 도시락이나 요양보호사 선생님은 잘 오셨어요?: service_received
+      받으시는 서비스는 마음에 드세요?: dissatisfaction
+      이번 주에 식사 배달은 잘 받으셨어요?: service_received
+      이번 주에 방문 요양 선생님은 잘 오셨어요?: service_received
+      이번 주에 이동 지원 서비스는 잘 이용하셨어요?: service_received
+      이번 주에 방문 운동 선생님은 잘 오셨어요?: service_received
+      이번 주에 안부 확인 연락은 잘 받으셨어요?: service_received
+      이번 주에 정서 지원 상담은 잘 받으셨어요?: service_received
+      이번 주에 가사 지원 서비스는 잘 받으셨어요?: service_received
+      이번 주에 연계된 서비스는 잘 받으셨어요?: service_received
+      받기로 한 돌봄 서비스가 있다면 이번 주에는 잘 받으셨어요?: service_received
     items:
       - {kind: bool, key: service_received, label: 연계 서비스를 받음}
       - {kind: scale, key: dissatisfaction, label: 서비스 불만족, min: 1, max: 3, anchors: {1: 만족, 2: 보통, 3: 불만족}}
@@ -115,10 +182,16 @@ domains:
 
   - id: fall_safety
     label: 낙상·안전
+    question_item: fell
     adl: [ADL 이동]
     questions:
       - 지난번 통화 이후로 넘어지신 적은 없으세요?
       - 넘어질 뻔하신 적은 있으세요?
+      - 집에서 발이 걸리거나 미끄러져 휘청하신 적이 있으세요?
+    question_items:
+      지난번 통화 이후로 넘어지신 적은 없으세요?: fell
+      넘어질 뻔하신 적은 있으세요?: near_fall
+      집에서 발이 걸리거나 미끄러져 휘청하신 적이 있으세요?: near_fall
     items:
       - {kind: bool, key: fell, label: 넘어짐}
       - {kind: bool, key: near_fall, label: 넘어질 뻔함}

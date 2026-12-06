@@ -1,0 +1,74 @@
+/* Staff tools share the shell's type scale. Conversations and reports use a shorter reading measure. */
+@media screen {
+  .app-shell main:is(.voice-studio, .md-secondary, .staff-workspace) {
+    --app-title-size: 2rem;
+    max-width: none;
+    padding: clamp(1rem, 2vw, 2rem) var(--workspace-inset);
+    font-size: 1rem;
+  }
+  .app-shell :is(.md-sc-pagehead, .voice-studio .home-head, .checkin-intro) h1 {
+    font-size: 2rem;
+    line-height: 1.3;
+  }
+  .app-shell .md-secondary .md-sc-pagehead { max-width: none; margin: 0 0 1.5rem; }
+  .app-shell :is(.md-sc-section-head, .md-call-lobby .webcall-history-heading, .voice-studio .panel > header) h2 { font-size: 1.25rem; }
+  .app-shell .md-secondary :is(.md-sc-dateline, .md-sc-form label, .md-sc-form-hint, .md-sc-section-head small, .md-sc-timeline time, .helper, .webcall-limitation) { font-size: .875rem; }
+  .app-shell .md-secondary :is(.md-sc-action, .md-sc-agenda-empty strong, .md-sc-booking strong) { font-size: 1rem; }
+  .app-shell .md-secondary .md-sc-section-head { min-height: 4.25rem; margin: 0; }
+  .app-shell .schedule-page .md-sc-form { padding-top: 1.25rem; }
+  .app-shell .md-sc-form :is(input, select) { height: auto; min-height: 2.875rem; padding: .625rem .75rem; font-size: 1rem; }
+  .app-shell .md-secondary .md-sc-action { min-height: 2.75rem; padding-inline: 1rem; }
+  .app-shell .md-secondary :is(.md-sc-link, .md-sc-cancel, .md-sc-notice) { font-size: .875rem; }
+  .app-shell .md-sc-agenda-empty { min-height: 9rem; }
+
+  .app-shell .md-call-lobby .receiver-controls { width: min(100%, 27rem); }
+  .app-shell .md-call-lobby .call-avatar { width: 6rem; height: 6rem; font-size: 2rem; }
+  .app-shell .md-call-lobby .receiver-face select.call-person { min-height: 2.75rem; max-width: min(100%, 18rem); font-size: 1.125rem; }
+  .app-shell .md-call-lobby .webcall-reception { height: auto; min-height: 1.875rem; font-size: .875rem; }
+  .app-shell .md-call-lobby .webcall-start > button { min-height: 3rem; font-size: 1rem; }
+  .app-shell .md-call-lobby .webcall-history-heading button.secondary { min-height: 2.5rem; font-size: .875rem; }
+  .app-shell .md-call-lobby .webcall-history li { min-height: 3.5rem; gap: .75rem; }
+  .app-shell .md-call-lobby :is(.webcall-log > p, .webcall-history-meta time, .webcall-history strong, .webcall-advanced > summary) { font-size: .9375rem; }
+  .app-shell .md-call-lobby .webcall-advanced { width: min(100%, 38rem); }
+
+  .app-shell dialog.incoming-card { width: min(27rem, calc(100% - 2rem)); padding: 1.5rem; }
+  .incoming-card .incoming-top :is(span, .ring) { font-size: .875rem; }
+  .incoming-card .ring { width: 2.5rem; height: 2.5rem; }
+  .incoming-card .incoming-who { gap: .875rem; margin-block: 1.25rem; }
+  .incoming-card .incoming-who > i { width: 3.5rem; height: 3.5rem; font-size: 1.375rem; }
+  .incoming-card .incoming-who h2 { font-size: 1.5rem; }
+  .app-shell .incoming-card .incoming-actions button { height: auto; min-height: 3rem; font-size: 1rem; }
+
+  .app-shell .voice-studio .voice-grid { gap: 1.25rem; }
+  .app-shell .voice-studio .voice-live { max-width: 26em; font-size: 1.375rem; }
+  .app-shell .voice-studio :is(.voice-help, .voice-caption, .voice-empty p, .voice-log li small) { font-size: .875rem; }
+  .app-shell .voice-studio :is(.voice-empty strong, .voice-log li p) { font-size: 1rem; }
+  .app-shell .voice-studio .voice-empty button { min-height: 2.5rem; padding-inline: .875rem; font-size: .9375rem; }
+  .app-shell .voice-studio button.voice-mic { width: 4.75rem; height: 4.75rem; }
+  .voice-studio .voice-mic svg { width: 1.875rem; height: 1.875rem; }
+  .voice-studio .voice-center { gap: 1.5rem; }
+
+  .app-shell main.checkin-page:not(.has-session) {
+    width: 100%; max-width: 50rem; margin-inline: auto;
+    padding: clamp(1rem, 2.4vw, 2.25rem); font-size: 1.125rem;
+  }
+  .app-shell .checkin-page .checkin-setup { width: 100%; padding: clamp(1rem, 2vw, 2rem); }
+  .app-shell .checkin-intro p { font-size: 1.125rem; }
+  .app-shell .checkin-setup :is(label, legend), .app-shell .checkin-setup .checkin-mode-options legend { font-size: 1.125rem; }
+  .app-shell .checkin-setup .checkin-methods label, .app-shell .checkin-setup .checkin-mode-options > label { font-size: 1rem; }
+  .app-shell .checkin-setup .checkin-methods label { min-height: 3.25rem; }
+  .app-shell .checkin-page .checkin-setup > :is(button, select) { min-height: 3.25rem; font-size: 1.125rem; }
+  .app-shell .checkin-page.has-session { max-width: 56rem; margin-inline: auto; }
+  .app-shell .chat-message-row .bubble p, .app-shell .chat-composer textarea { font-size: 1.125rem; }
+  .app-shell .chat-message-content { max-width: min(84%, 33rem); }
+  .app-shell .chat-title h1 { font-size: 1.5rem; }
+  .app-shell .chat-title p, .app-shell .web-call-eyebrow, .app-shell .chat-message-meta { font-size: .9375rem; }
+  .app-shell .chat-message-meta :is(.speaker, time) { font-size: inherit; }
+
+  .app-shell main.staff-page.interview-page { max-width: 67rem; margin-inline: auto; }
+  .app-shell .staff-workspace .staff-shortcuts button { min-height: 3rem; }
+  .app-shell .staff-workspace :is(.staff-group, .staff-client-picker) select { font-size: 1rem; }
+}
+@media screen and (min-width: 901px) {
+  .app-shell .voice-studio :is(.voice-stage, .voice-log) { min-height: 28rem; }
+}

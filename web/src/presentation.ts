@@ -1,7 +1,7 @@
 import type { Alert, Certainty, DomainItem, Extraction, Fact, Period, SessionState, SessionView, Severity } from "./api";
 
 export const stateLabels: Record<SessionState, string> = {
-  in_progress: "진행 중", completed: "완료", escalated: "응급 안내", no_answer: "무응답", scheduled: "예정",
+  in_progress: "진행 중", completed: "완료", stopped: "중간 종료", escalated: "응급 안내", no_answer: "무응답", scheduled: "예정",
 };
 export const severityLabels: Record<Severity, string> = { urgent: "긴급", warning: "경고", watch: "주의" };
 export const sourceLabels: Record<Alert["source"], string> = { emergency_rule: "응급 규칙", change_rule: "변화 규칙", no_answer: "무응답" };

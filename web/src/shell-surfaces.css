@@ -1,0 +1,307 @@
+/* Shared surfaces inside the app shell. */
+.app-shell .app-page section { margin: 0; border: 0; border-radius: 16px; }
+.app-page :is(.webcall-page, .checkin-page, .voice-test-page, .srv-page, .staff-page) {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding-top: 0;
+  color: #191f28;
+  font-family: var(--app-font);
+  font-size: 15px;
+}
+.app-page :is(.webcall-heading, .checkin-intro, .voice-test-page > header, .srv-pagehead) {
+  min-height: 0;
+  margin: 0 0 16px;
+  padding: 4px 0 0;
+  border: 0;
+}
+.app-page :is(.webcall-heading h1, .checkin-intro h1, .voice-test-page > header h1, .srv-page h1, .staff-hero h1) {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -.03em;
+  line-height: 1.35;
+  color: #191f28;
+}
+.app-page :is(.webcall-heading .helper, .checkin-intro p, .voice-test-page > header p) {
+  margin-top: 6px;
+  color: #4e5968;
+  font-size: 15px;
+}
+
+.app-shell main.webcall-page { width: 100%; max-width: none; margin: 0; padding: 0; background: transparent; }
+.app-shell .webcall-heading { display: flex; align-items: flex-end; justify-content: space-between; margin: 0 0 24px; }
+.app-shell .webcall-panels {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 24px;
+  align-items: stretch;
+}
+.app-shell .webcall-panels > .webcall-setup {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  grid-column: 1 / 8;
+  grid-row: 1 / span 2;
+  margin: 0;
+  padding: 28px 24px 24px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+}
+.app-shell .webcall-setup .receiver-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  margin: 0;
+  padding: 8px 0 0;
+  background: transparent;
+  color: #191f28;
+}
+.app-shell .webcall-setup .receiver-face > * { align-self: center; }
+.app-shell .call-avatar {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: #e7f3ee;
+  color: #17695e;
+  font-size: 32px;
+  font-weight: 700;
+}
+.app-shell .receiver-face select.call-person {
+  width: auto;
+  min-width: 140px;
+  max-width: 240px;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 28px 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: #f2f4f6;
+  color: #191f28;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+.app-shell .receiver-face .call-person-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.app-shell .webcall-reception {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  margin: 0;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: #f2f4f6;
+  color: #4e5968;
+  font-size: 13px;
+  font-weight: 600;
+}
+.app-shell .webcall-reception[data-enabled="true"] { background: #e7f3ee; color: #17695e; }
+.app-shell .webcall-setup .receiver-controls { width: min(420px, 100%); }
+.app-shell .webcall-start { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.app-shell .call-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: 20px; }
+.app-shell .webcall-page .call-actions button.call-answer,
+.app-shell .webcall-page .call-actions button.call-decline {
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  height: 52px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+.app-shell .webcall-page .call-actions button.call-answer { border: 0; background: #03b26c; color: #fff; -webkit-text-fill-color: #fff; }
+.app-shell .webcall-page .call-actions button.call-answer:hover:enabled { background: #029a5c; }
+.app-shell .webcall-page .call-actions button.call-decline { border: 1px solid #f04452; background: #fff; color: #f04452; -webkit-text-fill-color: #f04452; }
+.app-shell .webcall-page .call-actions button.call-decline:disabled { border-color: #e5e8eb; background: #fff; color: #8b95a1; -webkit-text-fill-color: #8b95a1; }
+.app-shell .webcall-page .webcall-start > button:not(.call-answer),
+.app-shell .checkin-page .checkin-setup > button,
+.app-shell .srv-page .srv-primary,
+.app-shell .webcall-panels button.webcall-book {
+  min-height: 48px;
+  border: 0;
+  border-radius: 10px;
+  background: #17695e;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  font-weight: 700;
+}
+.app-shell .webcall-panels button.webcall-book:hover:enabled,
+.app-shell .checkin-page .checkin-setup > button:hover:enabled { background: #105449; }
+.app-shell .webcall-panels button.secondary {
+  min-height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: #f2f4f6;
+  color: #191f28;
+}
+.app-shell .webcall-panels > .webcall-booking,
+.app-shell .webcall-panels > .webcall-log {
+  grid-column: 8 / -1;
+  height: auto;
+  margin: 0;
+  padding: 18px 20px 8px;
+  border: 0;
+  border-top: 0;
+  border-radius: 12px;
+  background: #fff;
+}
+.app-shell .webcall-page :is(select, input[type="datetime-local"]) {
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: #f2f4f6;
+  color: #191f28;
+}
+.app-shell .webcall-history { margin: 0; padding: 0; list-style: none; }
+.app-shell .webcall-history li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-bottom: 1px solid #e5e8eb; }
+.app-shell .webcall-setup .webcall-advanced { width: min(640px, 100%); margin-top: 8px; border-top: 1px solid #e5e8eb; background: transparent; }
+
+.app-shell .webcall-incoming {
+  width: min(360px, calc(100% - 32px));
+  height: auto;
+  max-height: none;
+  margin: auto;
+  padding: 28px 20px 20px;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: #191f28;
+}
+.app-shell .webcall-incoming::backdrop { background: rgba(25, 31, 40, .45); }
+.app-shell .incoming-status, .app-shell .incoming-caller p, .app-shell .incoming-countdown { color: #4e5968; }
+.app-shell .incoming-caller h2 { color: #191f28; font-size: 24px; font-weight: 700; }
+.app-shell .webcall-receive-actions button { width: 72px; height: 72px; border-radius: 50%; color: #fff; }
+.app-shell .webcall-answer { background: #03b26c; }
+.app-shell .webcall-decline { background: #f04452; }
+
+.app-shell main.voice-test-page { display: block; width: min(640px, 100%); margin-inline: auto; background: transparent; }
+.app-shell .voice-test-page > header { margin-bottom: 4px; text-align: center; border: 0; }
+.app-shell .voice-column { display: flex; flex-direction: column; align-items: center; }
+.app-shell .voice-mic-ring {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 196px;
+  height: 196px;
+  margin: 12px auto 4px;
+}
+.app-shell .voice-mic-ring::before,
+.app-shell .voice-mic-ring::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgba(49, 130, 246, .35);
+}
+.app-shell .voice-mic-ring::before { inset: 0; }
+.app-shell .voice-mic-ring::after { inset: 14px; }
+.app-shell .voice-test-page button.voice-mic {
+  display: grid;
+  place-items: center;
+  width: 120px;
+  height: 120px;
+  margin: 0;
+  padding: 12px;
+  border: 0;
+  border-radius: 50%;
+  background: #17695e;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: normal;
+}
+.app-shell .voice-test-page button.voice-mic:hover:enabled { background: #105449; }
+.app-shell .voice-test-page button.voice-mic.is-live { animation: voice-pulse 1.4s ease-out infinite; }
+@keyframes voice-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(49, 130, 246, .35); }
+  100% { box-shadow: 0 0 0 22px rgba(49, 130, 246, 0); }
+}
+.app-shell .voice-test-page button.voice-mic:disabled { background: #8b95a1; }
+.app-shell .voice-hint { margin: 4px 0 16px; color: #4e5968; font-size: 15px; text-align: center; }
+.app-shell .voice-chat { display: flex; flex-direction: column; gap: 8px; width: 100%; min-height: 64px; }
+.app-shell .voice-bubble { max-width: min(420px, 88%); margin: 0; padding: 10px 14px; font-size: 15px; }
+.app-shell .voice-bubble.mine { align-self: flex-end; border-radius: 16px 16px 6px 16px; background: #e7f3ee; color: #191f28; }
+.app-shell .voice-bubble.theirs { align-self: flex-start; border-radius: 16px 16px 16px 6px; background: #fff; color: #191f28; }
+.app-shell .voice-test-page section.voice-log { width: 100%; margin-top: 24px; padding: 0; border: 0; background: transparent; }
+.app-shell .voice-log h2 { font-size: 17px; font-weight: 700; }
+.app-shell .voice-log-head { display: flex; align-items: baseline; justify-content: space-between; }
+.app-shell .voice-log-head span, .app-shell .voice-empty, .app-shell .voice-footnote { color: #8b95a1; font-size: 13px; }
+.app-shell .voice-test-page .turns { margin: 8px 0 0; padding: 0; list-style: none; }
+.app-shell .voice-test-page .turns li { padding: 12px 0; border-top: 1px solid #e5e8eb; }
+.app-shell .voice-test-page .turns p { margin: 0; font-size: 15px; }
+.app-shell .voice-test-page .turns dl { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 4px 0 0; color: #8b95a1; font-size: 13px; }
+.app-shell .voice-footnote abbr { text-decoration: underline dotted; cursor: help; }
+
+.app-shell .checkin-page {
+  --chat-ink: #191f28;
+  --chat-blue: #17695e;
+  --chat-muted: #4e5968;
+  --chat-line: #e5e8eb;
+  --chat-paper: #f2f4f6;
+}
+.app-shell .checkin-page:not(.has-session) { max-width: 720px; padding: 8px 0 32px; }
+.app-shell .checkin-intro h1 { font-size: 22px; }
+.app-shell .checkin-page .checkin-setup { padding: 16px; border: 0; border-radius: 16px; background: #fff; }
+.app-shell .checkin-methods { border: 0; background: #f2f4f6; }
+.app-shell .checkin-page.has-session { width: 100%; max-width: none; padding: 0; background: #fff; }
+.app-shell .checkin-page .chat-shell { border: 0; border-radius: 0; background: #fff; }
+.app-shell .chat-message-row .bubble { background: #f2f4f6; color: #191f28; border-radius: 4px 16px 16px; }
+.app-shell .chat-message-row .bubble.elder { background: #17695e; color: #fff; border-radius: 16px 4px 16px 16px; }
+.app-shell .chat-message-row .bubble p { font-size: 15px; }
+.app-shell .chat-shell .chat-topbar {
+  color: #191f28;
+  background: #f9fafb;
+}
+.app-shell .chat-title h1, .app-shell .chat-title p, .app-shell .web-call-eyebrow, .app-shell .web-call-timer { color: #191f28; }
+.app-shell .chat-shell .chat-session-tools button.secondary { color: #191f28; background: #fff; border-color: #e5e8eb; }
+.app-shell .chat-shell .chat-session-tools button.web-call-hangup { color: #fff; background: #f04452; border-color: #f04452; }
+.app-shell .checkin-page.has-session .chat-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+.app-shell .checkin-page.has-session .chat-topbar { grid-column: 1; grid-row: 1; flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 16px; }
+.app-shell .checkin-page.has-session .chat-log-wrap { grid-column: 1; grid-row: 2; background: #fff; }
+.app-shell .checkin-page.has-session .chat-footer { grid-column: 1; grid-row: 3; }
+.app-shell .webcall-conversation .chat-shell { grid-template-rows: minmax(0, 1fr) auto auto; }
+.app-shell .webcall-conversation .chat-log-wrap { grid-row: 1; }
+.app-shell .webcall-conversation .chat-footer { grid-row: 2; }
+.app-shell .webcall-conversation .chat-topbar { grid-row: 3; background: #191f28; color: #fff; }
+.app-shell .webcall-conversation .chat-title h1,
+.app-shell .webcall-conversation .chat-title p,
+.app-shell .webcall-conversation .web-call-eyebrow,
+.app-shell .webcall-conversation .web-call-timer { color: #fff; }
+
+.app-shell main.staff-page {
+  --ink: #191f28;
+  --muted: #4e5968;
+  --primary: #17695e;
+  --accent: #17695e;
+  --soft: #f2f4f6;
+  --border: #e5e8eb;
+  --selected: #e7f3ee;
+  --focus: #17695e;
+  --danger: #f04452;
+  color: #191f28;
+}
+.app-shell .staff-workspace .staff-hero { border-bottom-color: #e5e8eb; }
+.app-shell .staff-shortcuts button[aria-current="page"] { color: #17695e; border-bottom-color: #17695e; }
+.app-shell .staff-page .session-list li,
+.app-shell .staff-page .badge-list { min-height: 44px; }
+.app-shell .staff-page button.secondary { border-color: #e5e8eb; color: #17695e; background: #fff; }
+.app-shell .srv-page .srv-primary { background: #17695e; border-color: #17695e; color: #fff; }
+
+@media (max-width: 1100px) {
+  .app-shell .webcall-panels { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .webcall-panels > .webcall-setup,
+  .app-shell .webcall-panels > .webcall-booking,
+  .app-shell .webcall-panels > .webcall-log { grid-column: 1; grid-row: auto; }
+}
+html:has(.md-app), body:has(.md-app) { background: #f4f5ef; }
+.md-app main.webcall-page { width: 100%; max-width: none; margin: 0; padding: clamp(24px, 3.8vw, 62px) clamp(22px, 4vw, 80px) 60px; }
+.md-app .webcall-panels button,
+.md-app .webcall-page .call-actions button { width: auto; min-height: 44px; font-size: 14px; font-weight: 650; }

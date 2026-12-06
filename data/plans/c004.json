@@ -1,0 +1,27 @@
+{
+  "client": {
+    "id": "c004",
+    "alias": "어르신 D",
+    "age_band": "80대 후반",
+    "living": "가족과 거주, 강원 중소도시 연립주택 (가상)",
+    "baseline_adl": {
+      "이동": "실내 보행기 사용, 외출 시 가족 동행",
+      "목욕": "방문 요양 도움",
+      "가사": "청소와 빨래에 도움 필요"
+    }
+  },
+  "goals": [
+    "씻기와 집안일에 필요한 도움을 안정적으로 받는다",
+    "방문 요양과 가사 지원 이용 중 불편을 담당자에게 알린다",
+    "가족의 확인을 받아 정해진 시간에 약을 복용한다"
+  ],
+  "services": [
+    {"kind": "방문 요양", "provider": "가상 재가센터 G", "per_week": 3},
+    {"kind": "가사 지원", "provider": "가상 생활지원센터 H", "per_week": 2}
+  ],
+  "medications": [
+    {"name": "저녁 처방약 (가상)", "schedule": "저녁 식후 1회, 가족 확인"}
+  ],
+  "focus_domains": ["hygiene", "housework", "service_use", "medication"],
+  "checkin_weekdays": ["wednesday", "friday"]
+}

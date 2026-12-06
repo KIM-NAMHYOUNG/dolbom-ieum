@@ -1,0 +1,115 @@
+.app-shell .client-directory .client-action-section {
+  --action-ink: var(--ci-ink, #20201e);
+  --action-muted: var(--ci-muted, #706f68);
+  --action-line: var(--ci-line, #e6e4df);
+  --action-soft: var(--ci-soft, #f5f4f1);
+  color: var(--action-ink);
+  line-height: 1.5;
+}
+.client-directory .client-action-section {
+  & :is(p, label, summary) { overflow-wrap: anywhere; }
+  & :is(button, a, summary, input, select, textarea):focus-visible {
+    outline: 2px solid #5a6758; outline-offset: 2px;
+  }
+  & :is(button, button.secondary) {
+    display: inline-flex; align-items: center; justify-content: center; gap: .375rem;
+    width: auto; min-height: 2.25rem; margin: 0; padding: .375rem .75rem;
+    border: 1px solid #d8d5ce; border-radius: .4375rem; background: white; color: var(--action-ink);
+    font: inherit; font-size: .875rem; line-height: 1.4; font-weight: 600;
+  }
+  & :is(button, button.secondary):not(:disabled):hover { background: var(--action-soft); }
+  & :is(button, button.secondary):disabled { cursor: not-allowed; color: #77746e; background: #f6f5f2; }
+  & :is(.helper, .phone-call-id, .phone-recording, .phone-connection p) {
+    color: var(--action-muted); font-size: .875rem;
+  }
+  & [role="alert"] { color: #963b2a; }
+  & :is([role="alert"], [role="status"]) { margin: .5rem 0; font-size: .875rem; }
+}
+.app-shell .client-directory dialog.client-plan-dialog {
+  width: min(44rem, calc(100% - 2rem)); max-width: none;
+  max-height: calc(100dvh - 3rem); margin: auto; padding: 0 1.5rem 1.25rem;
+  border: 1px solid var(--action-line); border-radius: .75rem;
+  background: #fff; overflow-y: auto; overscroll-behavior: contain;
+  box-shadow: 0 1.5rem 4rem #201f1824;
+}
+.client-directory .client-plan-dialog {
+  &::backdrop { background: #28272270; }
+  & .client-dialog-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+    margin: 0 0 .75rem; padding: 1rem 0 .75rem; border-bottom: 1px solid var(--action-line);
+  }
+  & .client-dialog-head h2 { margin: 0; font-size: 1.375rem; line-height: 1.35; letter-spacing: -.04em; }
+  & button.client-dialog-close { border-color: transparent; min-width: 2.25rem; padding: .375rem; }
+  & form { margin-top: 1rem; }
+  & form > h3 { margin: 0 0 1rem; font-size: 1rem; }
+  & fieldset { margin: 0 0 1.25rem; padding: .625rem 0 0; border: 0; border-radius: 0; }
+  & legend { float: none; width: 100%; padding: .25rem 0; border-bottom: 1px solid var(--action-line); font-size: .9375rem; }
+  & label, & fieldset p { margin: 0; font-size: .875rem; }
+  & fieldset p { color: var(--action-muted); }
+  & .client-plan-grid { gap: .75rem 1rem; }
+  & .client-plan-row { gap: .625rem; margin-bottom: .625rem; padding-bottom: .625rem; border-color: var(--action-line); }
+  & input:not([type="checkbox"]), & textarea {
+    display: block; width: 100%; min-width: 0; min-height: 2.375rem; margin: .25rem 0 0; padding: .4375rem .625rem;
+    border: 1px solid #cfcac1; border-radius: .375rem; background: #fff; color: var(--action-ink);
+    font: inherit; font-size: 1rem; font-weight: 400; line-height: 1.45;
+  }
+  & input[readonly] { background: var(--action-soft); color: var(--action-muted); }
+  & fieldset p + button { margin-top: .5rem; }
+  & .client-plan-choices { gap: .25rem 1rem; }
+  & .client-plan-choices label { min-height: 2.125rem; gap: .375rem; font-weight: 500; }
+  & input[type="checkbox"] { width: 1rem; height: 1rem; min-height: 0; margin: 0; accent-color: var(--action-ink); }
+  & .client-plan-actions { gap: .5rem; }
+  & .client-plan-footer { justify-content: flex-end; padding-top: .875rem; border-top: 1px solid var(--action-line); }
+  & button[type="submit"]:not(:disabled) { color: white; background: var(--action-ink); border-color: var(--action-ink); }
+  & button[type="submit"]:not(:disabled):hover { background: #3c3b37; }
+  & .client-plan-confirm { padding: .75rem; margin: .75rem 0; border: 1px solid #d7c5ab; border-radius: .375rem; background: #fbf7ef; }
+  & .client-plan-confirm p { margin: 0 0 .5rem; }
+}
+.app-shell .client-directory .call-history {
+  min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+  & > h2 { display: none; }
+  & > details { border-block: 1px solid var(--action-line); }
+  & > details[open] { padding-bottom: .875rem; }
+  & .phone-history-toggle {
+    display: flex; align-items: center; justify-content: space-between; gap: .625rem;
+    min-height: 2.875rem; padding: .625rem 0; color: var(--action-ink); font-size: .9375rem;
+    font-weight: 650; list-style: none;
+  }
+  & .phone-history-toggle::-webkit-details-marker { display: none; }
+  & .phone-history-toggle svg { color: var(--action-muted); }
+  & > details[open] > .phone-history-toggle svg { transform: rotate(180deg); }
+  & .phone-evidence-link { min-height: 2.125rem; gap: .25rem; color: var(--action-ink); font-size: .875rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  & .phone-connection { margin-top: .5rem; border-radius: .375rem; padding: .75rem .875rem; background: var(--action-soft); }
+  & .phone-connection p { margin: .25rem 0 0; }
+  & .badge { display: inline-block; padding: .125rem .375rem; border: 0; border-radius: .25rem; background: var(--action-soft); color: var(--action-muted); font-size: .75rem; }
+  & .phone-connection > .badge { padding: 0; color: var(--action-ink); font-weight: 650; }
+  & .phone-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+  & .phone-history-tools { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin: 1rem 0 .5rem; }
+  & .phone-history-tools h3 { margin: 0 auto 0 0; color: var(--action-ink); font-size: .9375rem; }
+  & .phone-history-tools label { margin: 0; color: var(--action-muted); font-size: .8125rem; }
+  & .phone-history-tools select {
+    width: auto; max-width: 100%; min-height: 2.125rem; padding: .25rem .5rem;
+    margin: 0; border: 1px solid #d8d5ce; border-radius: .375rem; color: var(--action-ink); background: #fff; font-size: .875rem;
+  }
+  & .phone-history-list ul { gap: 0; }
+  & .phone-history-list li > button {
+    display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 2.875rem;
+    padding: .5rem .375rem; border: 0; border-bottom: 1px solid var(--action-line); border-radius: 0;
+    font-weight: 500; text-align: start;
+  }
+  & .phone-history-list li > button[aria-pressed="true"] { background: var(--action-soft); }
+  & .phone-row-title { gap: .375rem; }
+  & .phone-detail { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--action-line); }
+  & .phone-detail-heading h3 { font-size: 1rem; }
+  & .phone-call-id, & .phone-recording { margin: .375rem 0; }
+  & .phone-recording { padding: .5rem .625rem; border-color: var(--action-line); }
+  & .phone-transcript { padding: .625rem 0 .625rem .875rem; border: 0; border-inline-start: 2px solid var(--action-line); border-radius: 0; background: #fff; }
+  & .phone-transcript li { justify-self: stretch; max-width: none; width: auto; padding: 0; border: 0; border-radius: 0; background: transparent; }
+  & .phone-transcript strong { color: var(--action-muted); font-size: .8125rem; }
+  & .phone-detail summary { min-height: 2rem; color: var(--action-ink); font-size: .875rem; font-weight: 600; }
+}
+@media (max-width: 600px) {
+  .app-shell .client-directory dialog.client-plan-dialog { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); padding-inline: 1rem; }
+  .client-directory .client-plan-dialog .client-plan-choices label { min-height: 2.75rem; }
+  .client-directory .client-plan-dialog .client-plan-actions > button { flex: 1 1 auto; }
+}

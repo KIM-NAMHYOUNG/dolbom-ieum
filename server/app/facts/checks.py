@@ -3,6 +3,7 @@ from enum import StrEnum
 
 from pydantic import StrictBool, StrictInt, StrictStr
 
+from app.domain.answers import is_uncertain_answer
 from app.domain.models import Certainty, DomainId, Fact, ObservationPeriod, Session, Speaker, Strict
 from app.domain.registry import Registry
 
@@ -28,6 +29,7 @@ class Rejection(StrEnum):
     UNKNOWN_TURN = "unknown_turn"
     EVIDENCE_NOT_ELDER = "evidence_not_elder"
     QUOTE_NOT_IN_TURN = "quote_not_in_turn"
+    EVIDENCE_UNCERTAIN = "evidence_uncertain"
 
 
 @dataclass(frozen=True)
@@ -60,6 +62,8 @@ def rejection(fact: ExtractedFact, session: Session, registry: Registry) -> Reje
     if not valid:
         return Rejection.VALUE_OUT_OF_SPEC
     quote = (fact.evidence_quote or "").strip()
+    if quote and fact.evidence_turn is None:
+        return Rejection.EVIDENCE_MISSING
     if fact.certainty != Certainty.UNCONFIRMED and (fact.evidence_turn is None or not quote):
         return Rejection.EVIDENCE_MISSING
     if fact.evidence_turn is not None:
@@ -70,6 +74,8 @@ def rejection(fact: ExtractedFact, session: Session, registry: Registry) -> Reje
             return Rejection.EVIDENCE_NOT_ELDER
         if not quote or quote not in turn.text:
             return Rejection.QUOTE_NOT_IN_TURN
+        if fact.certainty != Certainty.UNCONFIRMED and is_uncertain_answer(quote):
+            return Rejection.EVIDENCE_UNCERTAIN
     return None
 
 

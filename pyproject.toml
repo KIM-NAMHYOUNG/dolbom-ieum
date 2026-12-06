@@ -5,10 +5,12 @@ description = "돌봄이음: 통합돌봄 어르신 음성 안부와 담당자 �
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.162.2",
+    "httpx>=0.28.1",
     "openai>=3.46.0",
     "pydantic>=2.14.3",
     "python-multipart>=0.0.33",
     "pyyaml>=6.0.3",
+    "sqlmodel>=0.0.50",
     "uvicorn[standard]>=0.54.0",
 ]
 
@@ -21,6 +23,5 @@ testpaths = ["server/tests", "eval"]
 
 [dependency-groups]
 dev = [
-    "httpx>=0.28.1",
     "pytest>=9.2.0",
 ]

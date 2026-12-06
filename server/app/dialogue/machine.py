@@ -4,7 +4,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import TypeAlias
 
-from app.domain.models import AlertSource, DomainId, SessionState, Severity
+from app.domain.models import AlertSource, DomainId, ObservationPeriod, SessionState, Severity
 from app.safety.emergency import EmergencyHit, Level
 
 
@@ -12,6 +12,12 @@ from app.safety.emergency import EmergencyHit, Level
 class AgendaItem:
     domain: DomainId
     question: str
+    item: str | None = None
+    reason: str = "primary"
+    period: ObservationPeriod | None = None
+    question_id: str | None = None
+    questionnaire_version: str | None = None
+    source_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -41,6 +47,7 @@ ResumePhase: TypeAlias = Greeting | Checking | Closing | Ended
 class Confirming:
     category: str
     resume: ResumePhase
+    trigger_quote: str | None = None
 
 
 Phase: TypeAlias = ResumePhase | Confirming
@@ -50,6 +57,7 @@ Phase: TypeAlias = ResumePhase | Confirming
 class DialogueState:
     phase: Phase
     silences: int = 0
+    clarified: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -57,10 +65,17 @@ class ElderSaid:
     text: str
     hit: EmergencyHit | None
     negative: bool
+    unclear: bool = False
+    intent: str | None = None
 
 
 @dataclass(frozen=True)
 class NoResponse:
+    pass
+
+
+@dataclass(frozen=True)
+class EndRequested:
     pass
 
 
@@ -73,6 +88,9 @@ class SayKind(StrEnum):
     EMERGENCY_CONFIRM = "emergency_confirm"
     EMERGENCY_GUIDANCE = "emergency_guidance"
     NO_ANSWER_GOODBYE = "no_answer_goodbye"
+    CLARIFY = "clarify"
+    REPEAT = "repeat"
+    WAIT = "wait"
 
 
 @dataclass(frozen=True)
@@ -83,6 +101,9 @@ class Say:
     category: str | None = None
     after_confirm: bool = False
     repeat: SayKind | None = None
+    item: str | None = None
+    reason: str = "primary"
+    period: ObservationPeriod | None = None
 
 
 @dataclass(frozen=True)
@@ -121,12 +142,19 @@ def entry(phase: ResumePhase, agenda) -> Say:
             return Say(SayKind.GREETING)
         case Checking(cursor):
             item = agenda[cursor]
-            return Say(SayKind.QUESTION, domain=item.domain, question=item.question)
+            return Say(SayKind.QUESTION, domain=item.domain, question=item.question,
+                       item=item.item, reason=item.reason, period=item.period)
         case Closing():
             return Say(SayKind.CLOSING)
         case Ended(SessionState.COMPLETED):
             return Say(SayKind.GOODBYE)
     raise DialogueEnded()
+
+
+def stop(phase: ResumePhase) -> tuple[DialogueState, list[Action]]:
+    # By the closing prompt every question has been asked.
+    outcome = SessionState.COMPLETED if isinstance(phase, Closing) else SessionState.STOPPED
+    return DialogueState(Ended(outcome)), [Say(SayKind.GOODBYE)]
 
 
 def escalate(category, quote, rule_id) -> tuple[DialogueState, list[Action]]:
@@ -136,28 +164,51 @@ def escalate(category, quote, rule_id) -> tuple[DialogueState, list[Action]]:
     ]
 
 
-def step(state: DialogueState, event: ElderSaid | NoResponse, agenda,
+def step(state: DialogueState, event: ElderSaid | NoResponse | EndRequested, agenda,
          max_silences: int) -> tuple[DialogueState, list[Action]]:
     phase = state.phase
     if isinstance(phase, Ended):
         raise DialogueEnded()
+    if isinstance(event, EndRequested):
+        if isinstance(phase, Confirming):
+            return escalate(phase.category, phase.trigger_quote, f"emergency.{phase.category}.ended")
+        return stop(phase)
     if isinstance(event, ElderSaid):
         if isinstance(phase, Confirming):
             if event.hit is not None or not event.negative:
                 category = (event.hit.category if event.hit and event.hit.level == Level.CERTAIN
                             else phase.category)
                 return escalate(category, event.text, f"emergency.{category}")
-            return DialogueState(phase.resume), [replace(entry(phase.resume, agenda), after_confirm=True)]
+            return DialogueState(phase.resume), [
+                replace(entry(phase.resume, agenda), after_confirm=True),
+                RaiseAlert(
+                    Severity.WATCH, AlertSource.EMERGENCY_RULE,
+                    f"emergency.{phase.category}.denied", phase.trigger_quote,
+                ),
+            ]
         if event.hit:
             if event.hit.level == Level.CERTAIN:
                 return escalate(event.hit.category, event.text, f"emergency.{event.hit.category}")
-            return DialogueState(Confirming(event.hit.category, advance(phase, agenda))), [
+            return DialogueState(Confirming(event.hit.category, advance(phase, agenda), event.text)), [
                 Say(SayKind.EMERGENCY_CONFIRM, category=event.hit.category)
             ]
+        if event.intent == "stop":
+            return stop(phase)
+        if event.intent in ("repeat", "wait"):
+            repeated = entry(phase, agenda)
+            return DialogueState(phase, clarified=state.clarified), [replace(
+                repeated, kind=SayKind.REPEAT if event.intent == "repeat" else SayKind.WAIT,
+                repeat=repeated.kind,
+            )]
+        if isinstance(phase, Checking) and event.unclear and phase.cursor not in state.clarified:
+            question = entry(phase, agenda)
+            return DialogueState(phase, clarified=(*state.clarified, phase.cursor)), [
+                replace(question, kind=SayKind.CLARIFY),
+            ]
         next_phase = advance(phase, agenda)
-        return DialogueState(next_phase), [entry(next_phase, agenda)]
+        return DialogueState(next_phase, clarified=state.clarified), [entry(next_phase, agenda)]
     if isinstance(phase, Confirming):
-        return escalate(phase.category, None, f"emergency.{phase.category}.unanswered")
+        return escalate(phase.category, phase.trigger_quote, f"emergency.{phase.category}.unanswered")
     silences = state.silences + 1
     if silences >= max_silences:
         return DialogueState(Ended(SessionState.NO_ANSWER), silences), [
@@ -165,6 +216,7 @@ def step(state: DialogueState, event: ElderSaid | NoResponse, agenda,
             RaiseAlert(Severity.WATCH, AlertSource.NO_ANSWER, "no_answer", None),
         ]
     repeated = entry(phase, agenda)
-    return DialogueState(phase, silences), [
-        Say(SayKind.REPROMPT, domain=repeated.domain, question=repeated.question, repeat=repeated.kind)
+    return DialogueState(phase, silences, state.clarified), [
+        Say(SayKind.REPROMPT, domain=repeated.domain, question=repeated.question, repeat=repeated.kind,
+            item=repeated.item, reason=repeated.reason, period=repeated.period)
     ]

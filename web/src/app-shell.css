@@ -1,0 +1,39 @@
+.app-frame { min-height: 100dvh; background: #f4f5ef; }
+.md-paper { display: flex; flex-direction: column; }
+.md-paper > .app-main, .md-paper.app-main { flex: 1; min-height: 0; }
+.app-page { box-sizing: border-box; width: 100%; min-width: 0; }
+.app-page.is-canvas { padding: 0; background: transparent; }
+.app-page:not(.is-canvas) { padding: 28px clamp(16px, 3vw, 48px) 48px; }
+.app-page:has(.checkin-page.has-session),
+.app-page:has(.webcall-conversation) { height: 100%; padding: 0; }
+.md-paper:has(.checkin-page.has-session),
+.md-paper:has(.webcall-conversation) { overflow: hidden; }
+
+.md-tools { align-self: center; margin-left: auto; position: relative; }
+.md-tools > summary {
+  display: flex; align-items: center; gap: 8px; color: #d1dfd6; font-size: 12px; font-weight: 600;
+  list-style: none; cursor: pointer; white-space: nowrap;
+}
+.md-tools > summary::-webkit-details-marker { display: none; }
+.md-tools > summary span { font-size: 8px; color: #acc79e; }
+.md-tools nav {
+  position: absolute; z-index: 6; top: calc(100% + 8px); right: 0; display: grid; min-width: 168px;
+  padding: 6px; background: #fffefa; color: #173c36; border: 1px solid #dcdfd6; border-radius: 8px;
+}
+.md-tools nav a { padding: 8px 10px; border-radius: 4px; color: #173c36; font-size: 13px; font-weight: 650; text-decoration: none; }
+.md-tools nav a:hover, .md-tools nav a[aria-current="page"] { background: #e7f0e6; }
+.md-ring-trigger, .md-rail-action { text-decoration: none; }
+.md-filter-note, .md-column-note { margin: 0; padding: 16px; color: #5e6e65; font-size: 13px; }
+.md-filter-note { padding: 10px 0 0; }
+.md-filter-note a, .md-column-note button { color: #17695e; }
+.md-column-note .md-review-back { display: none; }
+.md-detail-open .md-column-note .md-review-back { display: inline-flex; }
+
+@media (max-width: 760px) {
+  .md-tools { grid-column: 2; grid-row: 1; }
+  .md-detail-open .md-column-note .md-review-back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: 8px; }
+}
+@media print {
+  .md-global, .md-tools { display: none; }
+  .md-app { height: auto; overflow: visible; }
+}

@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { BookOpen, ClipboardList, LayoutGrid, MessageSquare, Users } from "lucide-react";
+import AlertInbox from "./AlertInbox";
+import UpcomingCheckins from "./UpcomingCheckins";
+import QuestionBankPanel from "./QuestionBankPanel";
+import RecordDraftPanel from "./RecordDraftPanel";
+import SessionDetail from "./SessionDetail";
+import DemoPanel from "./DemoPanel";
 import { apiErrorMessage, getClientSessions, getClients, getDomains, getSession } from "./api";
-import type { Alert, DomainSpec, SessionView, SupportPlan, Turn } from "./api";
-import { alertStatusLabels, certaintyLabels, extractionMessage, formatFactValue, formatStartTime, periodLabels, severityLabels, sourceLabels, stateLabels } from "./presentation";
-import { staffLink } from "./route";
+import type { Alert, DomainSpec, SessionView, SupportPlan } from "./api";
+import { formatStartTime, stateLabels } from "./presentation";
+import { clientsLink, staffLink } from "./route";
+import "./staff-workspace.css";
 
 type StaffData =
   | { kind: "loading" }
@@ -10,10 +18,51 @@ type StaffData =
   | { kind: "empty" }
   | { kind: "ready"; plans: SupportPlan[]; plan: SupportPlan; domains: DomainSpec[]; sessions: SessionView[]; selected: SessionView | null };
 
+const workspaceLinks = [
+  { id: "staff-overview", label: "알림·일정", Icon: LayoutGrid },
+  { id: "staff-client-group", label: "대상자 관리", Icon: Users },
+  { id: "staff-record-group", label: "모니터링 기록", Icon: ClipboardList },
+  { id: "staff-session-group", label: "안부 기록", Icon: MessageSquare },
+  { id: "staff-reference-group", label: "질문·시연 관리", Icon: BookOpen },
+] as const;
+
+type StaffArea = typeof workspaceLinks[number]["id"];
+const deskDate = new Intl.DateTimeFormat("ko-KR", { dateStyle: "full", timeZone: "Asia/Seoul" });
+
+function StaffShortcuts({ ready, current, goTo }: { ready: boolean; current: StaffArea; goTo: (id: StaffArea) => void }) {
+  const links = workspaceLinks.filter(({ id }) => ready || id === current || id === "staff-overview" || id === "staff-reference-group");
+  return <nav className="staff-shortcuts" aria-label="업무 바로가기">
+    <label htmlFor="staff-area">업무 선택</label>
+    <select id="staff-area" aria-label="이동할 업무" value={current} onChange={(event) => goTo(event.target.value as StaffArea)}>
+      {links.map((link) => <option key={link.id} value={link.id}>{link.label}</option>)}
+    </select>
+    {links.map((link) => <button type="button" key={link.id} aria-controls={link.id === "staff-client-group" ? undefined : link.id} aria-current={current === link.id ? "page" : undefined} onClick={() => goTo(link.id)}>
+      <link.Icon size={20} strokeWidth={1.65} aria-hidden="true" />
+      {link.label}
+    </button>)}
+  </nav>;
+}
+
 export default function StaffPage({ sessionId }: { sessionId: string | null }) {
   const [clientId, setClientId] = useState<string | null>(null);
   const [data, setData] = useState<StaffData>({ kind: "loading" });
   const [retry, setRetry] = useState(0);
+  const [inboxAlerts, setInboxAlerts] = useState<Alert[] | null>(null);
+  const [inboxRevision, setInboxRevision] = useState(0);
+  const initialArea = sessionId ? "staff-session-group" : "staff-overview";
+  const [area, setArea] = useState<StaffArea>(initialArea);
+  useEffect(() => { setArea(initialArea); }, [initialArea]);
+  const detailRef = useRef<HTMLDivElement>(null);
+  const safetyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const banner = safetyRef.current;
+    if (!banner) return;
+    const syncHeight = () => document.body.style.setProperty("--safety-height", `${Math.ceil(banner.getBoundingClientRect().height)}px`);
+    syncHeight();
+    const observer = new ResizeObserver(syncHeight);
+    observer.observe(banner);
+    return () => { observer.disconnect(); document.body.style.removeProperty("--safety-height"); };
+  }, []);
   useEffect(() => {
     const controller = new AbortController();
     setData({ kind: "loading" });
@@ -44,137 +93,102 @@ export default function StaffPage({ sessionId }: { sessionId: string | null }) {
     setData((current) => current.kind === "ready" && current.selected?.id === session.id
       ? { ...current, selected: session, sessions: current.sessions.map((entry) => entry.id === session.id ? session : entry) }
       : current);
+    if (session.extraction !== "pending") setInboxRevision((value) => value + 1);
   }, []);
 
+  const selectedId = data.kind === "ready" ? data.selected?.id : null;
+  const scrollToSession = useCallback(() => {
+    detailRef.current?.scrollIntoView({ block: "start" });
+  }, []);
+  useEffect(() => {
+    if (area === "staff-session-group" && sessionId && sessionId === selectedId) scrollToSession();
+  }, [area, sessionId, selectedId, scrollToSession]);
+
+  function openSession(id: string) {
+    if (id === sessionId && area === "staff-session-group") scrollToSession();
+    setArea("staff-session-group");
+  }
+
+  function selectClient(id: string) {
+    setClientId(id);
+    if (sessionId) window.location.hash = "/staff";
+  }
+
+  const alertsBySession = new Map<string, Alert[]>();
+  for (const alert of inboxAlerts ?? []) {
+    if (alert.session_id === null) continue;
+    const group = alertsBySession.get(alert.session_id);
+    if (group) group.push(alert);
+    else alertsBySession.set(alert.session_id, [alert]);
+  }
+  function sessionAlerts(session: SessionView): Alert[] {
+    const alerts = alertsBySession.get(session.id) ?? [];
+    const ids = new Set(alerts.map(({ id }) => id));
+    return [...alerts, ...session.alerts.filter(({ id }) => !ids.has(id))];
+  }
+
   return <>
-    <div className="safety-banner">알림함은 실시간 호출이 아니에요. 응급 상황은 119에 직접 연락해야 해요.</div>
-    <main className="staff-page">
-      <header><p className="eyebrow">돌봄이음</p><h1>담당자 화면</h1><p>안부에서 확인한 사실과 대화의 근거를 함께 살펴요.</p></header>
-      {data.kind === "loading" && <p role="status">안부 기록을 불러오고 있어요…</p>}
-      {data.kind === "error" && <section><p role="alert">{data.message}</p><button className="secondary" onClick={() => setRetry((v) => v + 1)}>다시 불러오기</button></section>}
-      {data.kind === "empty" && <p>등록된 대상자가 없어요.</p>}
-      {data.kind === "ready" && <>
-        <section className="client-panel" aria-label="대상자 지원 계획">
-          <label htmlFor="staff-client">대상자</label>
-          <select id="staff-client" value={data.plan.client.id} onChange={(event) => { setClientId(event.target.value); window.location.hash = "/staff"; }}>
-            {data.plans.map((plan) => <option key={plan.client.id} value={plan.client.id}>{plan.client.alias}</option>)}
-          </select>
-          <h2>{data.plan.client.alias}</h2>
-          <p>{data.plan.client.age_band} · {data.plan.client.living}</p>
-          <div className="plan-grid">
-            <div><h3>돌봄 목표</h3><ul>{data.plan.goals.map((goal) => <li key={goal}>{goal}</li>)}</ul></div>
-            <div><h3>연계 서비스</h3><ul>{data.plan.services.map((service, index) => <li key={index}>{service.kind} 주 {service.per_week}회</li>)}</ul></div>
+    <div ref={safetyRef} className="safety-banner staff-safety"><div className="staff-safety-inner"><span aria-hidden="true">!</span>실시간 호출 아님 · 응급 상황은 119에 직접 연락해야 해요.</div></div>
+    <main className="staff-page staff-workspace">
+      <header className="staff-hero">
+        <div><h1>담당자 업무</h1><p>{deskDate.format(new Date())}</p></div>
+        <dl className="staff-overview-counts">
+          <div><dt>등록 대상자</dt><dd>{data.kind === "ready" || data.kind === "empty" ? <>{data.kind === "ready" ? data.plans.length : 0}<small>명</small></> : "—"}</dd></div>
+          <div><dt>새 알림</dt><dd>{inboxAlerts ? <>{inboxAlerts.filter((alert) => alert.status === "new").length}<small>건</small></> : "—"}</dd></div>
+        </dl>
+      </header>
+      <div className="staff-layout">
+        <StaffShortcuts ready={data.kind === "ready"} current={area} goTo={id => {
+          if (id === "staff-client-group") window.location.hash = clientsLink(data.kind === "ready" ? data.plan.client.id : clientId);
+          else setArea(id);
+        }} />
+        <div className="staff-content">
+          <div className="staff-overview-grid staff-group" id="staff-overview" hidden={area !== "staff-overview"} aria-label="알림과 예정된 안부" role="group">
+            <AlertInbox
+              plans={data.kind === "ready" ? data.plans : []}
+              domains={data.kind === "ready" ? data.domains : []}
+              alerts={inboxAlerts}
+              setAlerts={setInboxAlerts}
+              revision={inboxRevision}
+              onOpenSession={openSession}
+            />
+            <UpcomingCheckins />
           </div>
-          <h3>중점 영역</h3>
-          <div className="badge-list">{data.plan.focus_domains.map((id) => <span className="badge" key={id}>{data.domains.find((domain) => domain.id === id)?.label ?? id}</span>)}</div>
-        </section>
-        <section aria-label="안부 목록">
-          <h2>안부 기록</h2>
-          {data.sessions.length === 0 ? <p>아직 안부 기록이 없어요.</p> : <ul className="session-list">
-            {data.sessions.map((session) => <li key={session.id}>
-              <a href={staffLink(session.id)} aria-current={data.selected?.id === session.id ? "true" : undefined}>
-                <span>{formatStartTime(session.started_at)}</span><span className={`badge state-${session.state}`}>{stateLabels[session.state]}</span><span>알림 {session.alerts.length}건</span>
-              </a>
-            </li>)}
-          </ul>}
-        </section>
-        {data.selected && <SessionDetail key={data.selected.id} session={data.selected} domains={data.domains} onUpdate={updateSession} />}
-      </>}
+          {data.kind === "loading" && <p role="status">안부 기록을 불러오고 있어요…</p>}
+          {data.kind === "error" && <section><p role="alert">{data.message}</p><button className="secondary" onClick={() => setRetry((v) => v + 1)}>다시 불러오기</button></section>}
+          {data.kind === "empty" && <p>등록된 대상자가 없어요.</p>}
+          {data.kind === "ready" && <>
+            {area !== "staff-overview" && area !== "staff-reference-group" && <div className="staff-client-picker">
+              <label htmlFor="staff-client">대상자</label>
+              <select id="staff-client" value={data.plan.client.id} onChange={(event) => selectClient(event.target.value)}>
+                {data.plans.map((plan) => <option key={plan.client.id} value={plan.client.id}>{plan.client.alias}</option>)}
+              </select>
+            </div>}
+            <div className="staff-group" id="staff-record-group" hidden={area !== "staff-record-group"} role="group" aria-label="모니터링 기록 관리">
+              <RecordDraftPanel key={data.plan.client.id} clientId={data.plan.client.id} sessions={data.sessions} domains={data.domains} />
+            </div>
+            <div className="staff-group" id="staff-session-group" hidden={area !== "staff-session-group"} role="group" aria-label="안부 기록 검토">
+              <section aria-label="안부 목록">
+                <h2>안부 기록</h2>
+                {data.sessions.length === 0 ? <p>아직 안부 기록이 없어요.</p> : <ul className="session-list">
+                  {data.sessions.map((session) => <li key={session.id}>
+                    <a href={staffLink(session.id)} aria-current={data.selected?.id === session.id ? "true" : undefined}>
+                      <span>{formatStartTime(session.started_at)}</span><span className={`badge state-${session.state}`}>{stateLabels[session.state]}</span><span>알림 {sessionAlerts(session).length}건</span>
+                    </a>
+                  </li>)}
+                </ul>}
+              </section>
+              {data.selected && <div className="selected-session" ref={detailRef}>
+                <SessionDetail key={data.selected.id} session={data.selected} alerts={sessionAlerts(data.selected)} domains={data.domains} onUpdate={updateSession} />
+              </div>}
+            </div>
+          </>}
+          <div className="staff-group" id="staff-reference-group" hidden={area !== "staff-reference-group"} role="group" aria-label="질문과 시연 관리">
+            <QuestionBankPanel askedQuestions={data.kind === 'ready' ? data.selected?.asked_questions : undefined} />
+            <DemoPanel />
+          </div>
+        </div>
+      </div>
     </main>
   </>;
-}
-
-function AlertCard({ alert }: { alert: Alert }) {
-  return <article className={`alert-card severity-${alert.severity}`}>
-    <div className="badge-list"><span className={`badge severity-${alert.severity}`}>{severityLabels[alert.severity]}</span><span>{sourceLabels[alert.source]}</span><span className="badge">{alertStatusLabels[alert.status]}</span></div>
-    {alert.evidence_quotes.map((quote, index) => <blockquote key={index}>“{quote}”</blockquote>)}
-  </article>;
-}
-
-function TurnText({ turn, quote }: { turn: Turn; quote: string | null }) {
-  const needle = quote?.trim() ?? "";
-  const start = needle ? turn.text.indexOf(needle) : -1;
-  if (start < 0) return <>{turn.text}</>;
-  return <>{turn.text.slice(0, start)}<mark>{needle}</mark>{turn.text.slice(start + needle.length)}</>;
-}
-
-function SessionDetail({ session, domains, onUpdate }: {
-  session: SessionView; domains: DomainSpec[]; onUpdate: (session: SessionView) => void;
-}) {
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [pollError, setPollError] = useState<string | null>(null);
-  const turnsRef = useRef(new Map<number, HTMLLIElement>());
-  const selectedFact = selectedIndex === null ? null : session.facts[selectedIndex] ?? null;
-  const evidenceTurn = selectedFact?.evidence_turn ?? null;
-  useEffect(() => {
-    if (evidenceTurn !== null) turnsRef.current.get(evidenceTurn)?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [evidenceTurn, selectedIndex]);
-
-  useEffect(() => {
-    if (session.extraction !== "pending") return;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    async function poll() {
-      try {
-        const next = await getSession({ sessionId: session.id, signal: controller.signal });
-        if (controller.signal.aborted) return;
-        setPollError(null);
-        onUpdate(next);
-        if (next.extraction !== "pending") return;
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        setPollError(apiErrorMessage(error));
-      }
-      timer = setTimeout(() => void poll(), 2000);
-    }
-    timer = setTimeout(() => void poll(), 2000);
-    return () => { controller.abort(); clearTimeout(timer); };
-  }, [session.id, session.extraction, onUpdate]);
-
-  return <div className="session-workspace">
-    <div className="session-detail">
-      <section aria-label="선택한 안부">
-        <h2>선택한 안부</h2><p>{formatStartTime(session.started_at)}</p>
-        <span className={`badge state-${session.state}`}>{stateLabels[session.state]}</span>
-        <p role="status" className="extraction-status">{extractionMessage(session)}</p>
-        {pollError && <p role="alert">{pollError}</p>}
-      </section>
-      <section aria-label="알림">
-        <h2>알림 {session.alerts.length}건</h2>
-        {session.alerts.length === 0 ? <p>이 안부의 알림이 없어요.</p> : session.alerts.map((alert) => <AlertCard key={alert.id} alert={alert} />)}
-      </section>
-      <section aria-label="영역별 사실">
-        <h2>영역별 사실</h2>
-        <p className="helper">근거가 있는 사실을 누르면 해당 대화를 보여 드려요.</p>
-        {session.facts.length === 0 && <p>아직 정리된 사실이 없어요.</p>}
-        {domains.map((domain) => {
-          const facts = session.facts.map((fact, index) => ({ fact, index })).filter(({ fact }) => fact.domain === domain.id);
-          if (facts.length === 0) return null;
-          return <div className="fact-group" key={domain.id}>
-            <h3>{domain.label}</h3>
-            {facts.map(({ fact, index }) => {
-              const item = domain.items.find((item) => item.key === fact.item);
-              const contents = <>
-                <strong>{item?.label ?? fact.item}</strong>
-                <span className="fact-value">{item ? formatFactValue(item, fact.value) : fact.value === null ? "묻지 못함" : String(fact.value)}</span>
-                <span className="fact-meta"><span className={`badge certainty-${fact.certainty}`}>{certaintyLabels[fact.certainty]}</span><span>{periodLabels[fact.period]}</span>{fact.evidence_turn !== null && <span>근거 대화 {fact.evidence_turn}번</span>}</span>
-              </>;
-              return fact.evidence_turn === null
-                ? <div className="fact-row" key={index}>{contents}</div>
-                : <button className="fact-row" key={index} aria-pressed={selectedIndex === index} onClick={() => setSelectedIndex(selectedIndex === index ? null : index)}>{contents}</button>;
-            })}
-          </div>;
-        })}
-      </section>
-    </div>
-    <section className="staff-transcript" aria-label="전체 대화">
-      <h2>대화 기록</h2>
-      {session.turns.length === 0 ? <p>아직 대화가 없어요.</p> : <ol>
-        {session.turns.map((turn) => <li key={turn.index} ref={(element) => { if (element) turnsRef.current.set(turn.index, element); else turnsRef.current.delete(turn.index); }} className={evidenceTurn === turn.index ? "selected-turn" : ""}>
-          <div className="turn-heading"><span>{turn.index}번</span><strong>{turn.speaker === "ai" ? "AI" : "어르신"}</strong></div>
-          <p><TurnText turn={turn} quote={evidenceTurn === turn.index ? selectedFact?.evidence_quote ?? null : null} /></p>
-        </li>)}
-      </ol>}
-    </section>
-  </div>;
 }

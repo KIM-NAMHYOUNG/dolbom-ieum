@@ -1,0 +1,79 @@
+.app-shell .calls-page article.cl-doc {
+  padding: clamp(1rem, 1.6vw, 1.5rem);
+  color: var(--ci-ink);
+  overflow-wrap: anywhere;
+
+  & .cl-identity {
+    display: grid;
+    margin: 0;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .75rem;
+  }
+  & .cl-channel-icon {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: .85rem;
+    color: #346153;
+    background: #e9f2ed;
+  }
+  & .cl-person h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 720;
+    line-height: 1.4;
+    letter-spacing: -.04em;
+  }
+  & .cl-person p, & .cl-detail-facts dt, & .cl-timeline time {
+    margin: 0;
+    color: var(--ci-muted);
+    font-size: .8125rem;
+    line-height: 1.5;
+  }
+  & .cl-identity .cl-state {
+    padding: .2rem .5rem;
+    border-radius: 2rem;
+    color: #565950;
+    background: #f3f3ef;
+    font-size: .8125rem;
+    font-weight: 620;
+    white-space: nowrap;
+  }
+  & .cl-state[data-state="scheduled"] { color: #405a83; background: #ebf1fb; }
+  & .cl-state:is([data-state="in_progress"], [data-state="ringing"], [data-state="queued"]) {
+    color: #325f4f;
+    background: #e9f3ed;
+  }
+  & .cl-state:is([data-state="no_answer"], [data-state="escalated"]) { color: #8e5231; background: #fbf0e8; }
+
+  & .cl-detail-facts { display: grid; grid-template-columns: minmax(0, 1fr); gap: .375rem; margin: 1rem 0 .875rem; }
+  & .cl-detail-facts > div {
+    display: grid;
+    grid-template-columns: 4.125rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: .5rem;
+  }
+  & .cl-detail-facts dd { margin: 0; font-size: .875rem; font-weight: 580; line-height: 1.5; }
+  & time { font-variant-numeric: tabular-nums; }
+  & .cl-detail-actions { display: flex; flex-wrap: wrap; gap: .4375rem; }
+  & .cl-detail-actions a { min-height: 2.375rem; padding-inline: .75rem; text-decoration: none; }
+  & .cl-detail-actions .ci-primary:hover { filter: brightness(1.15); }
+  & .cl-detail-actions .ci-secondary:hover { background: var(--ci-soft); }
+
+  & .cl-timeline { margin-top: 1.125rem; padding-top: 1rem; border-top: 1px solid var(--ci-line); }
+  & .cl-timeline h3 { margin: 0; font-size: 1rem; font-weight: 700; letter-spacing: -.035em; }
+  & .cl-timeline ol { padding: 0; margin: .75rem 0 0; list-style: none; }
+  & .cl-timeline li { position: relative; padding: 0 0 .75rem 1.0625rem; }
+  & .cl-timeline li:last-child { padding-bottom: 0; }
+  & .cl-timeline li:not(:last-child)::before {
+    content: ""; position: absolute; left: 3px; top: .625rem; bottom: -.625rem;
+    border-left: 1px solid var(--ci-line);
+  }
+  & .cl-timeline li::after {
+    content: ""; position: absolute; left: 0; top: .4375rem;
+    width: 7px; height: 7px; border-radius: 50%; background: #678b78;
+  }
+  & .cl-timeline li p { margin: .125rem 0 0; font-size: .875rem; line-height: 1.55; white-space: pre-line; }
+}

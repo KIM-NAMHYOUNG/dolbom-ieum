@@ -1,0 +1,14 @@
+.meeting-evidence-choice { min-width: 0; border: 1px solid var(--border); border-radius: 8px; margin: 0; padding: 8px 12px; }
+.meeting-evidence-choice legend { padding-inline: 6px; font-weight: 750; }
+.meeting-evidence-choice label { display: flex; gap: 12px; align-items: baseline; padding: 8px 0; margin: 0; font-weight: 400; }
+.meeting-evidence-choice input[type="checkbox"] { flex: 0 0 auto; width: 1em; height: 1em; min-height: 0; margin: 0; padding: 0; accent-color: var(--primary); }
+.meeting-evidence-choice span { overflow-wrap: anywhere; }
+.meeting-preview { border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-top: 16px; }
+.meeting-saved-list { display: grid; gap: 8px; margin-block: 16px; }
+.meeting-saved-list h4 { margin-block: 0 4px; }
+.meeting-draft textarea { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; resize: vertical; font: inherit; line-height: 1.5; padding: 10px; }
+.meeting-option-editor { border-top: 1px solid var(--border); padding-block: 12px; display: grid; gap: 8px; }
+.meeting-option-editor button { justify-self: start; width: auto; }
+.meeting-outdated, .meeting-recovery { border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-block: 12px; }
+.meeting-outdated p, .meeting-recovery p { margin-top: 0; }
+.meeting-recovery button { margin: 4px 8px 4px 0; }

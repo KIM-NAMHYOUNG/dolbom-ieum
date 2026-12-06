@@ -1,0 +1,27 @@
+{
+  "client": {
+    "id": "c002",
+    "alias": "어르신 B",
+    "age_band": "70대 후반",
+    "living": "배우자와 거주, 강원 중소도시 아파트 (가상)",
+    "baseline_adl": {
+      "이동": "실내 독립, 먼 거리 외출 시 동행 도움",
+      "식사": "배우자와 함께 준비",
+      "목욕": "독립, 욕실 손잡이 사용"
+    }
+  },
+  "goals": [
+    "도움을 받아 정기적으로 바깥 활동에 참여한다",
+    "걷기 불편과 통증의 변화를 담당자에게 알린다",
+    "집 안팎에서 넘어지지 않고 이동한다"
+  ],
+  "services": [
+    {"kind": "이동 지원", "provider": "가상 이동지원센터 C", "per_week": 2},
+    {"kind": "방문 운동", "provider": "가상 건강지원센터 D", "per_week": 1}
+  ],
+  "medications": [
+    {"name": "관절 관련 처방약 (가상)", "schedule": "아침·저녁 식후 각 1회"}
+  ],
+  "focus_domains": ["mobility", "fall_safety", "pain", "service_use"],
+  "checkin_weekdays": ["tuesday", "thursday"]
+}

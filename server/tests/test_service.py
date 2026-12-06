@@ -32,7 +32,7 @@ def test_service_timestamps_alert_and_phrasing_sources():
         "turns": [{"index": 0, "speaker": "ai", "text": "어르신, 안녕하세요. 돌봄이음이에요. 잠깐 안부 여쭤봐도 될까요?",
                    "at": "2026-11-10T00:00:00Z"}],
         "awaiting_reply": True, "alerts": [], "facts": [], "rejected_facts": 0,
-        "extraction": "not_started", "extraction_note": None,
+        "extraction": "not_started", "extraction_note": None, "asked_questions": [],
     }
     ended = service.reply("id1", "숨 못 쉬겠어")
     assert (ended["state"], ended["ended_at"], ended["extraction"]) == ("escalated", "2026-11-10T00:00:00Z", "pending")
@@ -45,6 +45,16 @@ def test_service_timestamps_alert_and_phrasing_sources():
     assert (service.view("id1")["extraction"], service.view("id1")["extraction_note"]) == (
         "skipped", "LLM이 연결되지 않아 사실 추출을 건너뛰었어요.",
     )
+
+
+def test_template_call_prepares_the_exact_next_spoken_question():
+    service = make_service()
+    scheduled = []
+    service.on_prompt = scheduled.append
+    session = service.start("c001")
+    first = service.reply(session["id"], "네")["turns"][-1]["text"]
+    second = service.reply(session["id"], "세 끼 먹었어요")["turns"][-1]["text"]
+    assert scheduled[:2] == [(first,), (second,)]
 
 
 def test_concurrent_extraction_runs_once_and_pending_view_is_readable():

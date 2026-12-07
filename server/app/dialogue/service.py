@@ -4,15 +4,16 @@ from hashlib import sha256
 import logging
 
 from app.dialogue import machine
+from app.dialogue.listening import Listener
 from app.dialogue.machine import (
-    AgendaItem, Checking, Confirming, DialogueEnded, DialogueState, Ended, ElderSaid, EndRequested, NoResponse,
-    RaiseAlert, Say, SayKind,
+    AgendaItem, Checking, Confirming, DialogueEnded, DialogueState, Ended, ElderSaid, EndRequested, Greeting, Heard,
+    NoResponse, RaiseAlert, Reading, Say, SayKind,
 )
 from app.domain.answers import conversation_intent, is_unclear_count_answer
 from app.dialogue.planner import plan_agenda
 from app.dialogue.phrasing import TemplatePhraser
 from app.dialogue.preparation import PreparationConflict, ReplyPreparations
-from app.dialogue.natural_fastpath import anticipated_acknowledgments
+from app.dialogue.natural_fastpath import GREETING_ECHO, anticipated_acknowledgments
 from app.domain.changes import KOREA_TIME, evaluate_changes
 from app.domain.models import (
     Alert, AlertSource, AlertStatus, CallAlert, Session, SessionState, Speaker, Turn, UpcomingCheckin, Weekday,
@@ -75,6 +76,7 @@ class CheckinService:
                  question_bank: QuestionBank | None = None,
                  on_prompt: Callable[[tuple[str, ...]], None] | None = None,
                  ai_screen: Callable[[str], EmergencyHit | None] | None = None,
+                 listener: Listener | None = None,
                  welfare: WelfareCatalog | None = None):
         self.store = store
         self.registry = registry
@@ -91,6 +93,7 @@ class CheckinService:
         self.question_bank = question_bank
         self.on_prompt = on_prompt
         self.ai_screen = ai_screen
+        self.listener = listener
         self.welfare = welfare
 
     def _record(self, session_id: str) -> SessionRecord:
@@ -229,7 +232,7 @@ class CheckinService:
         if following.question is None:
             return
         current_text = current.question or record.session.turns[-1].text
-        if isinstance(self.phraser, TemplatePhraser):
+        if self.listener is None and isinstance(self.phraser, TemplatePhraser):
             candidates = (following.question,)
         else:
             candidates = tuple(f'{ack} {following.question}'
@@ -240,14 +243,25 @@ class CheckinService:
             except Exception:
                 pass
 
-    def _emergency_hit(self, dialogue: DialogueState, text: str) -> EmergencyHit | None:
+    def _hear(self, dialogue: DialogueState, agenda: list[AgendaItem], turns: list[Turn],
+              text: str) -> tuple[EmergencyHit | None, Reading]:
         hit = self.lexicon.match(text)
         # Any hit on a confirm answer ends the call, and only the rules may do that.
-        if hit or self.ai_screen is None or isinstance(dialogue.phase, (Confirming, Ended)):
-            return hit
-        return self.ai_screen(text)
+        if hit or isinstance(dialogue.phase, (Confirming, Ended)):
+            return hit, Reading()
+        # Both requests run at once, and a suspected emergency does not wait for the reading.
+        question = machine.entry(dialogue.phase, agenda).question
+        reading = self.listener.start(question, turns, text) if self.listener else Reading
+        hit = self.ai_screen(text) if self.ai_screen else None
+        if hit or self.listener is None:
+            return hit, Reading()
+        heard = reading()
+        if isinstance(dialogue.phase, Greeting) and heard.heard in (Heard.ANSWER, Heard.OFF_TOPIC):
+            heard = Reading(Heard.ANSWER, GREETING_ECHO)
+        return None, heard
 
-    def _reply_actions(self, dialogue: DialogueState, agenda: list[AgendaItem], text: str, hit: EmergencyHit | None):
+    def _reply_actions(self, dialogue: DialogueState, agenda: list[AgendaItem], text: str, hit: EmergencyHit | None,
+                       reading: Reading):
         unclear = False
         if isinstance(dialogue.phase, Checking):
             item = agenda[dialogue.phase.cursor]
@@ -255,7 +269,7 @@ class CheckinService:
                                   if entry.key == item.item), None) if item.domain else None
             unclear = bool(specification and specification.kind == "count" and "몇" in item.question
                            and is_unclear_count_answer(text))
-        event = ElderSaid(text, hit, self.lexicon.is_negative(text), unclear, conversation_intent(text))
+        event = ElderSaid(text, hit, self.lexicon.is_negative(text), unclear, conversation_intent(text), reading)
         return machine.step(dialogue, event, agenda, self.max_silences)
 
     @staticmethod
@@ -283,7 +297,8 @@ class CheckinService:
         if owner:
             spoken = None
             try:
-                _, job.actions = self._reply_actions(dialogue, agenda, text, self._emergency_hit(dialogue, text))
+                _, job.actions = self._reply_actions(dialogue, agenda, text,
+                                                     *self._hear(dialogue, agenda, turns[:-1], text))
                 spoken = tuple((turn.text, source) for turn, source in self._speak(turns, job.actions))
                 if self.on_prepared is not None and self.preparations.matching(
                     job.id, session_id, job.fingerprint, text,
@@ -308,12 +323,12 @@ class CheckinService:
             raise InvalidReply("Text must contain 1..500 characters after stripping")
         record = self._locked_record(session_id)
         with record.turn_lock:
-            hit = self._emergency_hit(record.dialogue, text)
+            hit, reading = self._hear(record.dialogue, record.agenda, record.session.turns, text)
             with self.store.lock:
                 prepared = self.preparations.matching(
                     prepared_id, session_id, self._reply_fingerprint(record), text,
                 )
-                state, actions = self._reply_actions(record.dialogue, record.agenda, text, hit)
+                state, actions = self._reply_actions(record.dialogue, record.agenda, text, hit, reading)
                 checkpoint = self.store.checkpoint(session_id)
                 self._turn(record, Speaker.ELDER, text)
                 record.dialogue = state

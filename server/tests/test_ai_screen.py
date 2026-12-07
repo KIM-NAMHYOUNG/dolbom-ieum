@@ -22,6 +22,7 @@ class FakeClaude:
 
     def __init__(self):
         self.category = "none"
+        self.readings = {}
         self.status = 200
         self.stop_reason = "end_turn"
         self.gate = Event()
@@ -36,9 +37,13 @@ class FakeClaude:
                 fake.requests.append((self.path, dict(self.headers), body))
                 fake.asked.set()
                 fake.gate.wait(5)
+                listening = "heard" in body["output_config"]["format"]["schema"]["properties"]
+                words = body["messages"][0]["content"].split("어르신 말: ")[1]
+                heard, echo = fake.readings.get(words, ("answer", ""))
+                answer = {"heard": heard, "echo": echo} if listening else {"category": fake.category}
                 reply = json.dumps({
                     "id": "msg_1", "type": "message", "role": "assistant", "model": body["model"],
-                    "content": [{"type": "text", "text": json.dumps({"category": fake.category})}],
+                    "content": [{"type": "text", "text": json.dumps(answer)}],
                     "stop_reason": fake.stop_reason, "stop_sequence": None,
                     "usage": {"input_tokens": 1, "output_tokens": 1},
                 }).encode()

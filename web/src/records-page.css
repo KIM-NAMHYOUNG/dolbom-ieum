@@ -155,7 +155,7 @@
 }
 .app-shell .record-document .ci-evidence .ci-quotes { margin-top: 1rem; padding-left: 0; border: 0; }
 .app-shell .record-document .ci-evidence .ci-turn + .ci-turn { margin-top: .875rem; padding-top: .875rem; border-top: 1px solid var(--line); }
-.app-shell .record-document .ci-review-form, .app-shell .record-document .ci-memo { max-width: 52rem; margin-top: 1.75rem; }
+.app-shell .record-document .ci-review-form, .app-shell .record-document .ci-memo, .app-shell .record-document .ci-asked { max-width: 52rem; margin-top: 1.75rem; }
 .app-shell .record-document .ci-checklist > li.ci-current::before { inset: 0 -.4rem; }
 
 @media (max-width: 800px) {

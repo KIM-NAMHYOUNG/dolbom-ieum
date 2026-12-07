@@ -25,6 +25,7 @@ export interface InterviewReview {
   can_edit: boolean;
   read_only_reason: string | null;
   rows: InterviewReviewRow[];
+  elder_questions: Turn[];
 }
 
 function invalid(): never { throw new Error("면담 검토 응답을 읽을 수 없습니다."); }
@@ -64,6 +65,8 @@ function decodeReview(value: unknown, expectedId: string): InterviewReview {
   if (data.session_id !== expectedId || !Array.isArray(data.rows)) invalid();
   const rows = data.rows.map(row);
   if (new Set(rows.map(item => item.id)).size !== rows.length) invalid();
+  const asked = data.elder_questions ?? [];
+  if (!Array.isArray(asked)) invalid();
   return {
     session_id: expectedId, client_id: str(data.client_id), alias: str(data.alias),
     started_at: timestamp(data.started_at), approved_at: timestamp(data.approved_at),
@@ -71,6 +74,7 @@ function decodeReview(value: unknown, expectedId: string): InterviewReview {
     channel: data.channel == null ? null : fromSet(data.channel, ["web", "demo", "visit"]),
     status: fromSet(data.status, ["draft", "approved"]), revision: str(data.revision), note: str(data.note),
     can_edit: bool(data.can_edit), read_only_reason: optionalString(data.read_only_reason ?? null), rows,
+    elder_questions: asked.map(item => turn(item, "elder") ?? invalid()),
   };
 }
 

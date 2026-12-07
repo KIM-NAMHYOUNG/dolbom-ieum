@@ -24,6 +24,13 @@ def legacy_questions(registry: Registry, session: Session) -> dict[int, AgendaIt
     return found
 
 
+def asked_again(asked: Mapping[int, AgendaItem], session: Session, index: int) -> bool:
+    """The call repeats a question when the reply was about something else. Only the later reply answers it."""
+    again = asked.get(index + 2)
+    return (again is not None and (again.domain, again.item) == (asked[index].domain, asked[index].item)
+            and index + 3 < len(session.turns))
+
+
 def extract_facts(llm: LLM, registry: Registry, session: Session,
                   system_prompt: str, *, asked_items: Mapping[int, AgendaItem] | None = None,
                   ignored_turn: int | None = None) -> ExtractionResult:
@@ -58,6 +65,8 @@ def extract_facts(llm: LLM, registry: Registry, session: Session,
         if answer.index in control_turns:
             continue
         item = asked.get(question.index)
+        if item is not None and asked_again(asked, session, question.index):
+            continue
         if item is None or item.domain not in registry or item.item not in {
             entry.key for entry in registry[item.domain].items
         }:

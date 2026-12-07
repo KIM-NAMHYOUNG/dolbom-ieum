@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+from array import array
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Iterable
 from concurrent.futures import Future
 from contextlib import closing
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 import sqlite3
 from threading import Lock
 from time import monotonic
 from typing import TYPE_CHECKING
+import wave
 
 if TYPE_CHECKING:
     from app.domain.registry import Registry
@@ -29,7 +32,8 @@ def catalog_speech_texts(registry: Registry) -> set[str]:
 
 def persistable_speech_texts(registry: Registry, lexicon: Lexicon, welfare: WelfareCatalog) -> set[str]:
     from app.dialogue.machine import Say, SayKind
-    from app.dialogue.phrasing import TemplatePhraser
+    from app.dialogue.natural_fastpath import fast_acknowledgment_texts
+    from app.dialogue.phrasing import SPOKEN_LEADS, TemplatePhraser
 
     texts = catalog_speech_texts(registry)
     template = TemplatePhraser(lexicon)
@@ -38,7 +42,28 @@ def persistable_speech_texts(registry: Registry, lexicon: Lexicon, welfare: Welf
     ))
     texts.update(text for category in lexicon.categories.values() for text in (category.confirm, category.guidance))
     texts.update(tip.spoken for tip in welfare.tips)
-    return texts
+    return texts | SPOKEN_LEADS | fast_acknowledgment_texts()
+
+
+def join_wavs(clips: list[bytes]) -> bytes:
+    """Join 16-bit mono clips, keeping a short breath instead of both clips' silence."""
+    joined = BytesIO()
+    with wave.open(joined, "wb") as output:
+        for index, clip in enumerate(clips):
+            with wave.open(BytesIO(clip)) as source:
+                if source.getnchannels() != 1 or source.getsampwidth() != 2:
+                    raise ValueError("Only 16-bit mono clips can be joined")
+                if index == 0:
+                    output.setparams(source.getparams())
+                elif source.getframerate() != output.getframerate():
+                    raise ValueError("Clips differ in sample rate")
+                samples = array("h", source.readframes(source.getnframes()))
+            breath = output.getframerate() // 5
+            loud = [place for place in range(0, len(samples), 50) if abs(samples[place]) > 300] or [0]
+            start = max(0, loud[0] - breath) if index else 0
+            end = loud[-1] + breath if index < len(clips) - 1 else len(samples)
+            output.writeframes(samples[start:end].tobytes())
+    return joined.getvalue()
 
 
 class PersistentCatalogAudio:
@@ -47,7 +72,7 @@ class PersistentCatalogAudio:
     # Match the model revision in README and the synthesis recipe in tools/local_speech.py.
     voice_version = "supertonic:1.3.1:aafc6e32416a594460b32413efc49d7fe4ce6d46:ko:F3:8:1:wav-v1"
     max_clip_bytes = 2 * 1024 * 1024
-    max_total_bytes = 64 * 1024 * 1024
+    max_total_bytes = 96 * 1024 * 1024
 
     def __init__(self, path: Path, fixed_texts: set[str]):
         self.path = path
@@ -63,6 +88,17 @@ class PersistentCatalogAudio:
                 or (config.tts_language or "Korean").lower() not in ("korean", "ko")):
             return None
         return cls(path, fixed_texts)
+
+    def parts(self, text: str) -> list[str]:
+        """Cut the ready-made sentences off the end, so only new words need synthesis."""
+        ready: list[str] = []
+        while text not in self.fixed_texts:
+            tail = max((fixed for fixed in self.fixed_texts if text.endswith(" " + fixed)), key=len, default=None)
+            if tail is None:
+                break
+            ready.insert(0, tail)
+            text = text[:-len(tail) - 1]
+        return [text, *ready]
 
     def _key(self, text: str) -> str:
         return sha256(f"{self.voice_version}\0{text}".encode("utf-8")).hexdigest()
@@ -131,8 +167,9 @@ class SpeechCache:
         return found
 
     def get_or_generate(self, text: str, synthesize: Callable[[str], tuple[bytes, str]]) -> tuple[bytes, str]:
-        if text not in self.fixed_texts:
-            return synthesize(text)
+        if self._persistent is not None and len(parts := self._persistent.parts(text)) > 1:
+            return join_wavs([self.get_or_generate(part, synthesize)[0] for part in parts]), "audio/wav"
+        # Playback often asks while the prepared reply is still being synthesized, so they share one run.
         with self._lock:
             pending = self._pending.get(text)
             if pending is None:

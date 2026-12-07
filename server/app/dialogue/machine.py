@@ -62,6 +62,23 @@ class DialogueState:
     clarified: tuple[int, ...] = ()
 
 
+class Heard(StrEnum):
+    """How the person took the question."""
+
+    ANSWER = "answer"
+    OFF_TOPIC = "off_topic"
+    ASKS = "asks"
+    WHO = "who"
+    REPEAT = "repeat"
+    LATER = "later"
+
+
+@dataclass(frozen=True)
+class Reading:
+    heard: Heard = Heard.ANSWER
+    echo: str = ""
+
+
 @dataclass(frozen=True)
 class ElderSaid:
     text: str
@@ -69,6 +86,7 @@ class ElderSaid:
     negative: bool
     unclear: bool = False
     intent: str | None = None
+    reading: Reading = Reading()
 
 
 @dataclass(frozen=True)
@@ -106,6 +124,7 @@ class Say:
     item: str | None = None
     reason: str = "primary"
     period: ObservationPeriod | None = None
+    reading: Reading = Reading()
 
 
 @dataclass(frozen=True)
@@ -121,6 +140,9 @@ Action: TypeAlias = Say | RaiseAlert
 
 class DialogueEnded(Exception):
     pass
+
+
+GREETING_PLACE = -1
 
 
 def start(agenda) -> tuple[DialogueState, list[Action]]:
@@ -195,7 +217,10 @@ def step(state: DialogueState, event: ElderSaid | NoResponse | EndRequested, age
             return DialogueState(Confirming(event.hit.category, advance(phase, agenda), event.text)), [
                 Say(SayKind.EMERGENCY_CONFIRM, category=event.hit.category)
             ]
-        if event.intent == "stop":
+        heard = event.reading.heard
+        tip = isinstance(phase, Checking) and agenda[phase.cursor].domain is None
+        expects_answer = not tip and isinstance(phase, (Greeting, Checking))
+        if event.intent == "stop" or (expects_answer and heard == Heard.LATER):
             return stop(phase, agenda)
         if event.intent in ("repeat", "wait"):
             repeated = entry(phase, agenda)
@@ -203,13 +228,19 @@ def step(state: DialogueState, event: ElderSaid | NoResponse | EndRequested, age
                 repeated, kind=SayKind.REPEAT if event.intent == "repeat" else SayKind.WAIT,
                 repeat=repeated.kind,
             )]
-        if isinstance(phase, Checking) and event.unclear and phase.cursor not in state.clarified:
-            question = entry(phase, agenda)
-            return DialogueState(phase, clarified=(*state.clarified, phase.cursor)), [
-                replace(question, kind=SayKind.CLARIFY),
+        place = phase.cursor if isinstance(phase, Checking) else GREETING_PLACE
+        missed = event.unclear or heard in (Heard.ASKS, Heard.WHO, Heard.REPEAT) or (
+            heard == Heard.OFF_TOPIC and isinstance(phase, Checking))
+        if expects_answer and missed and place not in state.clarified:
+            return DialogueState(phase, clarified=(*state.clarified, place)), [
+                replace(entry(phase, agenda), kind=SayKind.CLARIFY, reading=event.reading),
             ]
         next_phase = advance(phase, agenda)
-        return DialogueState(next_phase, clarified=state.clarified), [entry(next_phase, agenda)]
+        # Staff read the reply to a welfare tip, so only a question back gets a response here.
+        reading = Reading() if tip and heard != Heard.ASKS else event.reading
+        return DialogueState(next_phase, clarified=state.clarified), [
+            replace(entry(next_phase, agenda), reading=reading),
+        ]
     if isinstance(phase, Confirming):
         return escalate(phase.category, phase.trigger_quote, f"emergency.{phase.category}.unanswered")
     silences = state.silences + 1

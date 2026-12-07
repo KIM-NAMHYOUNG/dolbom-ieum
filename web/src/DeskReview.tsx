@@ -126,6 +126,10 @@ export default function DeskReview({ review: initial, listStatus, channelLabel, 
         <span className={"rd-status rd-" + (review.status === "approved" ? "approved" : listStatus ?? "readonly")}>{status.text === "—" ? "열람 전용" : status.text}</span>
       </div>
       <p className="ci-caption">{checklistCaption(review.rows.length, unrecorded.rows.length)}</p>
+      {review.elder_questions.length > 0 && <section className="ci-asked">
+        <h3>어르신이 물어보신 말씀 <small>통화에서는 답하지 않았습니다</small></h3>
+        <div className="ci-quotes">{review.elder_questions.map(turn => <Quote key={turn.index} turn={turn} review={review}/>)}</div>
+      </section>}
       {review.rows.length > 0 && <div className="rd-review-layout"><section className="rd-checks">
         <h3>면담 체크리스트 {editing && <small>면담 요약 수정</small>}</h3>
         {groups.filter(group => group.rows.length > 0).map(group =>

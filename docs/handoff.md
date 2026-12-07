@@ -1,11 +1,11 @@
 # 돌봄이음 인수인계
 
-2026년 11월 22일 기준 · 브랜치 `feat/care-workspace` · 기능 기준 커밋 `144f2f0`
+2026년 11월 22일 기준 · 기능 기준 커밋 `144f2f0` · 그 뒤에 더해진 기능은 [README](../README.md)에 있습니다
 
 돌봄이음은 브라우저에서 어르신과 안부 통화를 진행하고, 담당자가 면담 항목을 대화 원문과 대조해 기록을 검토하는 시제품입니다. 처음 인수받는 분은 2장의 순서로 실행한 뒤 아래 시연을 따라가면 됩니다.
 
-저장소 주소(접근 권한 필요)
-https://github.com/KIM-NAMHYOUNG/dolbom-ieum/tree/feat/care-workspace
+저장소 주소
+https://github.com/KIM-NAMHYOUNG/dolbom-ieum
 
 ## 1. 화면에서 확인할 수 있는 것
 
@@ -30,12 +30,10 @@ https://github.com/KIM-NAMHYOUNG/dolbom-ieum/tree/feat/care-workspace
 
 **기본 준비물**은 Git, uv, Python 3.12, Node.js 22.12 이상입니다. 최초 설치에는 인터넷이 필요합니다. 통화 내역·대상자·기록 화면은 API 키 없이 확인할 수 있습니다. 기존 PC의 통화 DB, 녹음 파일, 환경 설정, 음성 모델은 공유본에 포함되지 않습니다.
 
-GitHub 링크에서 404가 보이면 저장소 초대를 수락한 계정으로 로그인하세요. 아래 명령은 이번 작업이 올라간 브랜치를 직접 받습니다.
-
 ### 소스 받기와 웹 빌드
 
 ```sh
-git clone -b feat/care-workspace https://github.com/KIM-NAMHYOUNG/dolbom-ieum.git
+git clone https://github.com/KIM-NAMHYOUNG/dolbom-ieum.git
 cd dolbom-ieum
 uv sync --frozen
 npm --prefix web ci
@@ -68,7 +66,7 @@ uv run uvicorn app.main:app --app-dir server --host 127.0.0.1 --port 8030
 
 ### Windows에서 음성 켜기
 
-1. 2장의 빌드 후 README의 **실제 음성으로 시험하기**에 따라 별도 음성 환경을 만들고 Whisper와 Supertonic 모델을 내려받습니다. 이 준비는 PC마다 한 번씩 필요합니다. [음성 설치 명령](https://github.com/KIM-NAMHYOUNG/dolbom-ieum/blob/feat/care-workspace/README.md#실제-음성으로-시험하기)
+1. 2장의 빌드 후 README의 **실제 음성으로 시험하기**에 따라 별도 음성 환경을 만들고 Whisper와 Supertonic 모델을 내려받습니다. 이 준비는 PC마다 한 번씩 필요합니다. [음성 설치 명령](https://github.com/KIM-NAMHYOUNG/dolbom-ieum/blob/main/README.md#실제-음성으로-시험하기)
 2. 8030 포트에서 기본 앱이 실행 중이면 Ctrl+C로 종료합니다. 같은 PowerShell에서 아래 명령으로 음성 서버와 앱을 시작합니다. GPU 설정이 없는 Windows PC용 명령입니다.
 
 ```powershell

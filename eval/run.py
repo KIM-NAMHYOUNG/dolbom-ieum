@@ -32,8 +32,9 @@ def run(scenario_id: str, out_dir: Path) -> dict:
     lexicon = Lexicon.load(data / "safety" / "lexicon.yaml")
     guard = OutputGuard.load(data / "safety" / "output_guard.yaml")
     template = TemplatePhraser(lexicon)
-    phraser = LLMPhraser(llm, guard, template,
-                         (data / "prompts" / "dialogue_system.md").read_text(encoding="utf-8")) if llm else template
+    dialogue_llm = build_llm(settings, purpose="dialogue")
+    phraser = LLMPhraser(dialogue_llm, guard, template, (data / "prompts" / "dialogue_system.md").read_text(
+        encoding="utf-8")) if dialogue_llm else template
     store = Store.load(data / "plans")
     service = CheckinService(store, registry, lexicon, phraser, llm,
                              (data / "prompts" / "extract_system.md").read_text(encoding="utf-8"),

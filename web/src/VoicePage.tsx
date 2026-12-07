@@ -165,6 +165,7 @@ export default function VoicePage() {
   return <main className="voice-studio">
     <header className="home-head">
       <h1>음성 시험</h1>
+      <a className="btn ghost" href="#/speech-check">말투 측정</a>
       <span className={"badge is-" + (state.kind === "error" ? "miss" : state.kind === "speaking" ? "ok" : state.kind === "idle" ? "draft" : "wait")}>● {chip(state)}</span>
     </header>
     <div className="voice-grid">

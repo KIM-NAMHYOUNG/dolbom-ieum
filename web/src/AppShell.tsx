@@ -5,10 +5,11 @@ import AlertStrip from "./AlertStrip";
 import { callsLink, clientsLink, recordsLink, visitLink, type Route } from "./route";
 
 // Elders and volunteers use these screens, and the alert inbox already lists every alert.
-const withoutAlertStrip: Route["kind"][] = ["call", "checkin", "voice", "visit", "report", "staff"];
+const withoutAlertStrip: Route["kind"][] = ["call", "checkin", "voice", "speech-check", "visit", "report", "staff"];
 
 function currentPage(route: Route) {
   if (route.kind === "review" || route.kind === "report") return "records";
+  if (route.kind === "speech-check") return "voice";
   return route.kind;
 }
 

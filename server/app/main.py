@@ -43,6 +43,7 @@ from app.io.llm import LLM, build_llm
 from app.io.speech_cache import (EphemeralSpeechCache, PersistentCatalogAudio, SpeechCache, catalog_speech_texts,
                                  persistable_speech_texts, warm_selected_speech)
 from hashlib import sha256
+from app.speech_check import load_prompts, router as speech_check_router
 from app.safety.ai_screen import AIScreen, claude_judge
 from app.safety.emergency import Lexicon
 from app.safety.output_guard import OutputGuard
@@ -93,6 +94,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
             prompt=(data / "prompts" / "emergency_screen_system.md").read_text(encoding="utf-8").strip(),
         ), config.emergency_ai_timeout_s) if config.emergency_ai else None
         welfare = WelfareCatalog.load(data / "welfare.yaml")
+        application.state.speech_prompts = load_prompts(data / "speech_check.yaml")
         guard = OutputGuard.load(data / "safety" / "output_guard.yaml")
         dialogue_prompt = (data / "prompts" / "dialogue_system.md").read_text(encoding="utf-8")
         extract_prompt = (data / "prompts" / "extract_system.md").read_text(encoding="utf-8")
@@ -244,6 +246,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
     application.include_router(call_router)
     application.include_router(visit_router)
     application.include_router(welfare_router)
+    application.include_router(speech_check_router)
     application.include_router(care_process_router)
     application.add_middleware(DemoRuntimeMiddleware)
     basic = HTTPBasic(auto_error=False)

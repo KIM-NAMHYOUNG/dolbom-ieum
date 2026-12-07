@@ -78,7 +78,7 @@ interface SessionView {
 | GET | `/api/welfare/requests` | 없음 | 알아봐 달라고 했거나 뜻이 분명하지 않은 답 중 처리 전인 것 | 없음 |
 | POST | `/api/welfare/requests/{session_id}/handled` | 없음 | 처리한 안내 | 404 |
 | POST | `/api/visits` | `{client_id, interviewer}` (1~40자) | `Visit`. 오늘 시작해 마치지 않은 면담이 있으면 그것을 준다. 지난날 열어 둔 면담은 마지막 답을 적은 때로 마친다 | 404, 422 |
-| GET | `/api/visits/{session_id}` | 없음 | `Visit` `{session, items, emergency}` | 404 |
+| GET | `/api/visits/{session_id}` | 없음 | `Visit` `{session, items, emergency, waiting}`. 저장 중인 답이 있으면 끝나기를 기다린다 | 404 |
 | PUT | `/api/visits/{session_id}/answers/{index}` | `{text}` (500자까지, 비우면 지움) | `Visit`. 이번 답이 응급 표현이면 같은 글을 다시 보내도 `emergency`가 있다. 고쳐 적는 동안에는 처리 전 알림의 글만 바꾼다 | 404, 409 마친 면담, 422 |
 | POST | `/api/visits/{session_id}/emergency` | `{category, index}` | `Visit`. 긴급 알림을 남긴다 | 404, 409, 422 |
 | POST | `/api/visits/{session_id}/finish` | 없음 | `SessionView` | 404 |
@@ -86,6 +86,8 @@ interface SessionView {
 | PUT | `/api/clients/{client_id}/care-process` | `{dates}` (단계별 날짜) | `{today, steps, rows}` | 404, 422 순서가 틀리거나 미래 날짜 |
 
 `SessionView.interviewer`는 대면 면담을 한 사람이다. AI 안부면 `null`이다. 대면 면담의 질문도 `speaker: "ai"`로 저장한다.
+
+`Visit.emergency`는 이번 요청에서 찾은 응급이다. `Visit.waiting`은 담당자가 아직 해결하지 않은 이 면담의 응급을 종류마다 하나씩 담는다. 면담을 다시 열면 화면이 이것으로 응급 안내를 다시 보인다. 마친 면담이면 비어 있다.
 
 ## 대화 흐름 (v0.1)
 

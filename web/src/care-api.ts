@@ -7,10 +7,13 @@ export interface WelfareOffer {
   reply: string | null; answer: "yes" | "no" | "unclear" | null;
 }
 export interface Emergency { certain: boolean; category: string; label: string; hotline: string; confirm: string }
+/** An emergency and the question it came from, or null when no current answer holds those words. */
+export type Notice = Emergency & { index: number | null };
 export interface Visit {
   session: SessionView;
   items: { index: number; label: string; question: string; answer: string }[];
   emergency: Emergency | null;
+  waiting: Notice[];
 }
 export interface CareStep { id: string; label: string; owner: string; workdays: number | null; page: number | null }
 export interface CareRow {
@@ -32,6 +35,11 @@ function parseOffer(input: unknown): WelfareOffer {
     answer: nullable(v.answer, value => literal(value, ["yes", "no", "unclear"])),
   };
 }
+function parseEmergency(input: unknown): Emergency {
+  const v = record(input);
+  return { certain: boolean(v.certain), category: string(v.category), label: string(v.label),
+    hotline: string(v.hotline), confirm: string(v.confirm) };
+}
 function parseVisit(input: unknown): Visit {
   const v = record(input);
   return {
@@ -40,11 +48,8 @@ function parseVisit(input: unknown): Visit {
       const item = record(entry);
       return { index: number(item.index), label: string(item.label), question: string(item.question), answer: string(item.answer) };
     }),
-    emergency: nullable(v.emergency, entry => {
-      const hit = record(entry);
-      return { certain: boolean(hit.certain), category: string(hit.category), label: string(hit.label),
-        hotline: string(hit.hotline), confirm: string(hit.confirm) };
-    }),
+    emergency: nullable(v.emergency, parseEmergency),
+    waiting: array(v.waiting, entry => ({ ...parseEmergency(entry), index: nullable(record(entry).index, number) })),
   };
 }
 function parseProcess(input: unknown): CareProcess {

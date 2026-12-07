@@ -1,7 +1,9 @@
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta
 import hashlib
 import json
 from pathlib import Path
+from threading import Event
 from types import SimpleNamespace
 
 from fastapi.testclient import TestClient
@@ -203,6 +205,54 @@ def test_visit_unclear_words_ask_the_interviewer_to_check(client):
     assert client.post(path, json=report).status_code == 200
     urgent = client.get("/api/alerts").json()[0]
     assert (urgent["severity"], urgent["evidence_quotes"]) == ("urgent", ["세상이 빙글빙글 돌아요"])
+
+
+def test_reopening_a_visit_shows_its_open_emergencies_again(client):
+    def waiting():
+        reopened = client.get(f"/api/visits/{view['session']['id']}").json()["waiting"]
+        assert visit(client)["waiting"] == reopened
+        return [(notice["category"], notice["certain"], notice["index"]) for notice in reopened]
+
+    client.app.state.service.ai_screen = lambda text: (
+        EmergencyHit("physical", Level.AMBIGUOUS, "ai", text) if "빙글빙글" in text else None)
+    view = visit(client)
+    assert waiting() == []
+    answer(client, view, 2, "세상이 빙글빙글 돌아요")
+    assert waiting() == [("physical", False, 2)]
+    answer(client, view, 2, "잘 지내신대요")
+    assert waiting() == [("physical", False, None)]
+    client.post(f"/api/visits/{view['session']['id']}/emergency", json={"category": "physical", "index": 2})
+    client.post(f"/api/visits/{view['session']['id']}/emergency", json={"category": "abuse"})
+    assert waiting() == [("physical", True, 2), ("abuse", True, None)]
+    for alert in client.get("/api/alerts").json():
+        if "abuse" not in alert["rule_id"]:
+            client.patch(f"/api/alerts/{alert['id']}", json={"status": "acknowledged"})
+            client.patch(f"/api/alerts/{alert['id']}", json={"status": "resolved"})
+    assert waiting() == [("abuse", True, None)]
+    finish(client, view)
+    assert client.get(f"/api/visits/{view['session']['id']}").json()["waiting"] == []
+
+
+def test_reopening_a_visit_waits_for_the_answer_being_saved(client):
+    checking, release = Event(), Event()
+
+    def screen(text):
+        checking.set()
+        assert release.wait(5)
+        return EmergencyHit("physical", Level.CERTAIN, "ai", text)
+
+    client.app.state.service.ai_screen = screen
+    view = visit(client)
+    with ThreadPoolExecutor() as pool:
+        pool.submit(answer, client, view, 0, "세상이 빙글빙글 돌아요")
+        assert checking.wait(5)
+        reopened = pool.submit(client.get, f"/api/visits/{view['session']['id']}")
+        with pytest.raises(TimeoutError):
+            reopened.result(0.3)
+        release.set()
+        reopened = reopened.result(5).json()
+    assert reopened["items"][0]["answer"] == "세상이 빙글빙글 돌아요"
+    assert [notice["hotline"] for notice in reopened["waiting"]] == ["119"]
 
 
 def test_an_answer_still_being_typed_keeps_one_alert(client):

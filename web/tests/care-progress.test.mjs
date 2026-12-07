@@ -87,6 +87,57 @@ test("leaving the page sends unsent text once, and a failed save can be retried"
   assert.equal(await retry, false);
 });
 
+test("leaving the page puts back the saved answer while a newer one is still being sent", async () => {
+  const { saver, sent, texts, state } = savedByHand();
+  saver.type("두 끼");
+  void saver.save();
+  await settle();
+  sent[0].resolve();
+  await settle();
+  saver.type("세 끼");
+  void saver.save();
+  await settle();
+  saver.type("두 끼");
+  saver.flush();
+  assert.deepEqual(texts(), ["두 끼", "세 끼", "두 끼"]);
+  const done = saver.save();
+  sent[2].resolve();
+  sent[1].resolve();
+  assert.equal(await done, true);
+  assert.deepEqual(texts(), ["두 끼", "세 끼", "두 끼"]);
+  assert.deepEqual(state(), { draft: "두 끼", saved: "두 끼", saving: false, failure: null });
+});
+
+test("finishing waits for an answer sent while the page was hidden", async () => {
+  const { saver, sent, texts } = savedByHand();
+  saver.type("두 끼");
+  void saver.save();
+  await settle();
+  saver.type("숨을 못 쉬겠대요");
+  let finished = false;
+  const done = saver.save().then(saved => { finished = true; return saved; });
+  saver.flush();
+  sent[0].resolve();
+  await settle();
+  assert.equal(finished, false);
+  sent[1].resolve();
+  assert.equal(await done, true);
+  assert.deepEqual(texts(), ["두 끼", "숨을 못 쉬겠대요"]);
+});
+
+test("an answer put back after a failed save is sent again, since the failed one may have arrived", async () => {
+  const { saver, sent, texts } = savedByHand();
+  saver.type("어지럽대요");
+  void saver.save();
+  await settle();
+  sent[0].reject(new Error("timeout"));
+  await settle();
+  saver.type("");
+  void saver.save();
+  await settle();
+  assert.deepEqual(texts(), ["어지럽대요", ""]);
+});
+
 test("a visit link reopens the same person or interview", () => {
   assert.deepEqual(parseRoute(visitLink()), { kind: "visit", clientId: null, sessionId: null });
   assert.deepEqual(parseRoute(visitLink({ clientId: "A & B" })), { kind: "visit", clientId: "A & B", sessionId: null });

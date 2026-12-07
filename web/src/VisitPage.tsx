@@ -4,7 +4,7 @@ import { answerSaver } from "./answerSaver";
 import { apiErrorMessage, getClients } from "./api";
 import type { SessionState, SupportPlan } from "./api";
 import { answerVisit, finishVisit, getVisit, reportVisitEmergency, startVisit } from "./care-api";
-import type { Emergency, Visit } from "./care-api";
+import type { Notice, Visit } from "./care-api";
 import { Icon } from "./icons";
 import { emergencyHotlines } from "./presentation";
 import { recordsLink, visitLink } from "./route";
@@ -16,9 +16,9 @@ const reports = [
   { category: "self_harm", label: "죽고 싶다고 하세요" },
   { category: "abuse", label: "학대가 의심돼요" },
 ];
-type Notice = Emergency & { index: number | null };
 const noticeKey = ({ index, category, certain }: Notice) => `${index} ${category} ${certain}`;
 const urgency = ({ certain, hotline }: Notice) => !certain ? 0 : hotline === "119" ? 2 : 1;
+const byUrgency = (notices: Notice[]) => [...notices].sort((a, b) => urgency(b) - urgency(a));
 
 function StartForm({ plans, initialClientId }: { plans: SupportPlan[]; initialClientId: string | null }) {
   const [clientId, setClientId] = useState(initialClientId ?? plans[0]?.client.id ?? "");
@@ -71,7 +71,7 @@ function EmergencyNotice({ notice, busy, onConfirm, onClose }: {
 function Checklist({ visit, alias, onFinish }: { visit: Visit; alias: string; onFinish: (state: SessionState) => void }) {
   const sessionId = visit.session.id;
   // Waiting notices, calls to 119 first. One shows at a time, so none covers another.
-  const notices = useRef<Notice[]>([]);
+  const notices = useRef(byUrgency(visit.waiting));
   const closed = useRef(new Set<string>());
   const [answers, setAnswers] = useState(() => visit.items.map(({ answer }) => ({ draft: answer, saved: answer, saving: false, failure: null as unknown })));
   const [savers] = useState(() => visit.items.map(({ index, answer }) => answerSaver({
@@ -83,7 +83,7 @@ function Checklist({ visit, alias, onFinish }: { visit: Visit; alias: string; on
     },
     onChange: state => setAnswers(current => current.map((value, i) => i === index ? state : value)),
   })));
-  const [notice, setNotice] = useState<Notice | undefined>();
+  const [notice, setNotice] = useState<Notice | undefined>(() => byUrgency(visit.waiting)[0]);
   const [reporting, setReporting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -101,7 +101,7 @@ function Checklist({ visit, alias, onFinish }: { visit: Visit; alias: string; on
   }, [savers]);
 
   function show(next: Notice[]) {
-    notices.current = next.sort((a, b) => urgency(b) - urgency(a));
+    notices.current = byUrgency(next);
     setNotice(notices.current[0]);
   }
   function raise(next: Notice) {

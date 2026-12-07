@@ -59,17 +59,39 @@ def _sourced(checkin: CheckinService, item: AgendaItem) -> AgendaItem:
                    source_ids=tuple(ref.source_id for ref in reference.refs))
 
 
+def _notice(checkin: CheckinService, category_id: str, certain: bool):
+    category = checkin.lexicon.category(category_id)
+    return {"certain": certain, "category": category.id, "label": category.label, "hotline": category.hotline,
+            "confirm": category.confirm}
+
+
+def _waiting(checkin: CheckinService, record: SessionRecord):
+    """One notice for each kind of emergency staff have not resolved, for an interviewer who reopens the visit."""
+    if record.session.state != SessionState.IN_PROGRESS:
+        return []
+    positions = {answer.text: index for index, answer in _answers(record).items()}
+    notices = {}
+    for alert in map(checkin.store.alerts.__getitem__, record.alert_ids):
+        if alert.source != AlertSource.EMERGENCY_RULE or alert.status == AlertStatus.RESOLVED:
+            continue
+        category = alert.rule_id.removeprefix("emergency.").removesuffix(".visit")
+        certain = alert.severity == Severity.URGENT
+        if certain or category not in notices:
+            index = next((positions[quote] for quote in alert.evidence_quotes if quote in positions), None)
+            notices[category] = _notice(checkin, category, certain) | {"index": index}
+    return list(notices.values())
+
+
 def _view(checkin: CheckinService, record: SessionRecord, hit: EmergencyHit | None = None):
     answers = _answers(record)
-    category = checkin.lexicon.category(hit.category) if hit else None
     return {
         "session": checkin._view(record),
         "items": [{
             "index": index, "label": checkin.registry[item.domain].label if item.domain else "복지 안내",
             "question": item.question, "answer": answers[index].text if index in answers else "",
         } for index, item in enumerate(record.agenda)],
-        "emergency": {"certain": hit.level == Level.CERTAIN, "category": category.id, "label": category.label,
-                      "hotline": category.hotline, "confirm": category.confirm} if category else None,
+        "emergency": _notice(checkin, hit.category, hit.level == Level.CERTAIN) if hit else None,
+        "waiting": _waiting(checkin, record),
     }
 
 
@@ -136,7 +158,8 @@ def _start(checkin: CheckinService, body: StartVisit):
 
 def _read(checkin: CheckinService, session_id: str):
     record = _visit(checkin, session_id)
-    with checkin.store.lock:
+    # A page that reloads during a save needs that answer and its emergency.
+    with record.turn_lock, checkin.store.lock:
         return _view(checkin, record)
 
 

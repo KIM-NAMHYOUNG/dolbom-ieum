@@ -3,6 +3,7 @@ import { apiErrorMessage } from "./api";
 import { getSpeechPrompts, scoreSpeech } from "./care-api";
 import { report, summarize } from "./speechCheck";
 import type { SpeechPrompt, SpeechResult, SpeechResults } from "./speechCheck";
+import { NoSpeechError } from "./transcript";
 import { errorMessage, startRecording, transcribe } from "./voice";
 import type { Recording } from "./voice";
 import "./care-tools.css";
@@ -11,7 +12,7 @@ type Step =
   | { kind: "idle" }
   | { kind: "starting" | "transcribing"; id: string }
   | { kind: "recording"; id: string; capture: Recording }
-  | { kind: "checking"; id: string; heard: string; said: string; busy: boolean };
+  | { kind: "checking"; id: string; heard: string; said: string; limited: boolean; busy: boolean };
 
 const STORAGE_KEY = "dolbom-speech-check";
 
@@ -52,8 +53,17 @@ export default function SpeechCheckPage() {
     const { signal } = leaving.current;
     setError("");
     setStep({ kind: "starting", id });
+    let capture: Recording | undefined;
     try {
-      const capture = await startRecording({ signal });
+      capture = await startRecording({
+        signal,
+        onLimit: () => { if (capture) void stop(id, capture, true); },
+        onInterrupted: reason => {
+          capture?.cancel();
+          setError(reason.message);
+          setStep({ kind: "idle" });
+        },
+      });
       if (signal.aborted) capture.cancel();
       else setStep({ kind: "recording", id, capture });
     } catch (reason) {
@@ -62,7 +72,7 @@ export default function SpeechCheckPage() {
       setStep({ kind: "idle" });
     }
   }
-  async function stop(id: string, capture: Recording) {
+  async function stop(id: string, capture: Recording, limited = false) {
     const { signal } = leaving.current;
     setStep({ kind: "transcribing", id });
     let heard = "";
@@ -70,9 +80,14 @@ export default function SpeechCheckPage() {
       heard = (await transcribe({ ...await capture.stop(), signal })).text;
     } catch (reason) {
       if (signal.aborted) return;
-      setError(`${errorMessage(reason)} 다시 녹음하거나, 하신 말씀을 적어 못 알아들은 것으로 남길 수 있습니다.`);
+      if (!(reason instanceof NoSpeechError)) {
+        setError(errorMessage(reason));
+        setStep({ kind: "idle" });
+        return;
+      }
+      setError("알아들은 말이 없습니다. 다시 녹음하거나, 하신 말씀을 적어 못 알아들은 것으로 남길 수 있습니다.");
     }
-    setStep({ kind: "checking", id, heard, said: heard, busy: false });
+    setStep({ kind: "checking", id, heard, said: heard, limited, busy: false });
   }
   async function score(answer: Extract<Step, { kind: "checking" }>) {
     setStep({ ...answer, busy: true });
@@ -100,6 +115,7 @@ export default function SpeechCheckPage() {
     if (step.kind === "starting" && step.id === id) return <p role="status">마이크를 준비하고 있습니다.</p>;
     if (step.kind === "transcribing" && step.id === id) return <p role="status">글로 옮기고 있습니다.</p>;
     if (step.kind === "checking" && step.id === id) return <>
+      {step.limited && <p role="status">30초가 지나 녹음을 끝냈습니다. 30초 안에 하신 말씀만 적어 주세요.</p>}
       <p className="ct-muted">들린 말: {step.heard || "없음"}</p>
       <label>실제로 하신 말씀으로 고쳐 주세요
         <textarea rows={2} maxLength={500} value={step.said} readOnly={step.busy} onChange={event => setStep({ ...step, said: event.target.value })}/>

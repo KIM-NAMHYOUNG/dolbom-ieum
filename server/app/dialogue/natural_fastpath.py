@@ -14,7 +14,8 @@ from app.domain.registry import Registry
 
 
 _GREETING = "어르신, 안녕하세요. 돌봄이음이에요. 잠깐 안부 여쭤봐도 될까요?"
-_GREETING_ACKS = ("네, 안부를 하나씩 여쭐게요.", "네, 하나씩 여쭤볼게요.")
+GREETING_ECHO = "네, 하나씩 여쭤볼게요."
+_GREETING_ACKS = ("네, 안부를 하나씩 여쭐게요.", GREETING_ECHO)
 _CONSENT = re.compile(r"(?:네|예|응)(?:\s*(?:,\s*)?(?:좋아요|괜찮아요|말씀하세요|물어보세요))?")
 _AFFIRMATIVE_PREFIX = r"(?:(?:네|예)(?:,\s*|\s+))?"
 _CONFLICTING_PERIOD = re.compile(r"어제|어젯|그제|엊그제|지난|저번|예전|작년|내일|모레|나중|앞으로")

@@ -79,7 +79,7 @@
   & .ci-summary { font-size:1rem;white-space:pre-line; }
   & .ci-count, & .ci-missing { font-size:.8125rem;color:var(--ci-muted); }
   & .ci-missing { color:#984706;font-weight:600; }
-  & .ci-evidence, & .ci-review-form, & .ci-memo { margin-top:1.875rem; }
+  & .ci-evidence, & .ci-review-form, & .ci-memo, & .ci-asked { margin-top:1.875rem; }
   & .ci-quotes { border-left:2px solid #dcd9d1;padding-left:1rem;margin-top:.5rem; }
   & .ci-turn { white-space:pre-wrap;font-size:1rem; }
   & .ci-turn + .ci-turn { margin-top:.75rem; }

@@ -91,7 +91,7 @@ class DraftService:
             source = DraftEvidence(session_id=visit.id, turn_index=answer.index, quote=text, turn_text=answer.text,
                                    observed_on=observation_date(answer.at or visit.ended_at))
             sentences.append(DraftSentence(id=f"turn:{visit.id}:{question.index}:{entry.domain}:{item}",
-                                           field=draft_field(entry.domain, item), text=f"{question.text}\n“{text}”",
+                                           field=draft_field(entry.domain, item), text=f"{entry.question}\n“{text}”",
                                            fact_refs=[source]))
         return sentences
 

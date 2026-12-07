@@ -2,9 +2,9 @@ from dataclasses import dataclass
 import json
 import re
 
-from app.dialogue.machine import Say, SayKind
+from app.dialogue.machine import Heard, Reading, Say, SayKind
 from app.domain.answers import UNCERTAIN_STATEMENT, is_instruction_answer
-from app.domain.models import Speaker, Turn
+from app.domain.models import Session, Speaker, Turn
 from app.domain.registry import Registry
 from app.dialogue.natural_fastpath import fast_acknowledgment
 from app.io.llm import ChatMessage, LLM, LLMError
@@ -12,6 +12,16 @@ from app.safety.emergency import Lexicon
 from app.safety.output_guard import OutputGuard
 
 
+PERMISSION = "잠깐 안부 여쭤봐도 될까요?"
+ASKS_NOTE = "그건 제가 답해 드리기 어려워요. 물어보신 말씀은 담당 선생님 화면에 남겨 둘게요."
+INTRODUCTION = "저는 안부를 여쭙는 인공지능 돌봄이음이에요. 돈이나 비밀번호는 여쭤보지 않아요."
+AGAIN = "한 번만 더 여쭐게요."
+UNCLEAR = f"제가 잘 이해할 수 있게 {AGAIN}"
+REPEATING = "다시 말씀드릴게요."
+CAN_YOU_HEAR = "제 말 잘 들리세요?"
+RELIEF = "다행이에요."
+SPOKEN_LEADS = frozenset((ASKS_NOTE, INTRODUCTION, AGAIN, UNCLEAR, REPEATING, CAN_YOU_HEAR, RELIEF, PERMISSION))
+_LEADS = {Heard.ASKS: ASKS_NOTE, Heard.WHO: INTRODUCTION}
 _ACKNOWLEDGMENT_LIMIT = 60
 _QUESTION_ENDING = re.compile(r"(?:나요|까요|니|까|냐|는지|세요)[.!。！\s]*$")
 _DECLARATIVE_ENDING = re.compile(r"(?:군요|네요|어요|아요|해요|예요|이에요|입니다|합니다)[.!。！\s]*$")
@@ -21,6 +31,28 @@ _DECLARATIVE_ENDING = re.compile(r"(?:군요|네요|어요|아요|해요|예요|
 class PhrasedText:
     text: str
     source: str
+
+
+def speakable_acknowledgment(text: str) -> bool:
+    """One short statement. Questions, instructions and second sentences are not spoken."""
+    return bool(
+        text and len(text) <= _ACKNOWLEDGMENT_LIMIT
+        and not any(marker in text for marker in ("?", "？", "\n"))
+        and not re.search(r"[.!。！].*\S", text)
+        and not _QUESTION_ENDING.search(text)
+        and _DECLARATIVE_ENDING.search(text)
+    )
+
+
+def already_said(text: str, turns: list[Turn]) -> bool:
+    return any(turn.speaker == Speaker.AI and turn.text.startswith(text + " ") for turn in turns[-6:])
+
+
+def elder_questions(session: Session) -> list[Turn]:
+    """Read back from the conversation what the person asked and the call could not answer."""
+    return [turn for turn, response in zip(session.turns, session.turns[1:])
+            if turn.speaker == Speaker.ELDER and response.speaker == Speaker.AI
+            and response.text.startswith(ASKS_NOTE)]
 
 
 def acknowledgment_messages(turns: list[Turn], say: Say | None = None) -> tuple[ChatMessage, ...]:
@@ -43,24 +75,31 @@ class TemplatePhraser:
                                else category.guidance, "fixed")
         if kind == SayKind.REPROMPT:
             repeated = self.phrase(Say(say.repeat, domain=say.domain, question=say.question), turns)
-            return PhrasedText("제 말 잘 들리세요? " + repeated.text, "template")
+            return PhrasedText(f"{CAN_YOU_HEAR} {repeated.text}", "template")
+        heard, echo = say.reading.heard, say.reading.echo
+        if echo and already_said(echo, turns):
+            echo = ""
+        source = "echo" if echo else "template"
         if kind == SayKind.CLARIFY:
-            return PhrasedText("제가 잘 이해할 수 있게 한 번만 더 여쭐게요. " + say.question, "template")
+            lead = _LEADS.get(heard) or (
+                REPEATING if heard == Heard.REPEAT else f"{echo} {AGAIN}" if echo else UNCLEAR)
+            return PhrasedText(f"{lead} {say.question or PERMISSION}", source)
         if kind == SayKind.REPEAT:
             repeated = self.phrase(Say(say.repeat, domain=say.domain, question=say.question), turns)
-            return PhrasedText("다시 말씀드릴게요. " + repeated.text, "template")
+            return PhrasedText(f"{REPEATING} {repeated.text}", "template")
         if kind == SayKind.WAIT:
             return PhrasedText("네, 천천히 생각하고 말씀해 주세요.", "template")
         text = {
-            SayKind.GREETING: "어르신, 안녕하세요. 돌봄이음이에요. 잠깐 안부 여쭤봐도 될까요?",
+            SayKind.GREETING: f"어르신, 안녕하세요. 돌봄이음이에요. {PERMISSION}",
             SayKind.QUESTION: say.question,
             SayKind.CLOSING: "오늘 여쭤볼 건 다 여쭤봤어요. 혹시 더 하시고 싶은 말씀 있으세요?",
             SayKind.GOODBYE: "이야기 나눠 주셔서 고마워요. 다음에 또 안부 여쭐게요. 편안한 하루 보내세요.",
             SayKind.NO_ANSWER_GOODBYE: "대답이 없으셔서 오늘은 여기서 마칠게요. 다음에 다시 안부 여쭐게요.",
         }[kind]
         if say.after_confirm and kind in (SayKind.QUESTION, SayKind.CLOSING, SayKind.GOODBYE):
-            text = "다행이에요. " + text
-        return PhrasedText(text, "template")
+            text = f"{RELIEF} {text}"
+        lead = _LEADS.get(heard, echo)
+        return PhrasedText(f"{lead} {text}" if lead else text, source)
 
 
 class LLMPhraser:
@@ -73,7 +112,7 @@ class LLMPhraser:
         self.registry = registry
 
     def phrase(self, say: Say, turns: list[Turn]) -> PhrasedText:
-        if say.kind != SayKind.QUESTION or say.after_confirm or not any(
+        if say.kind != SayKind.QUESTION or say.after_confirm or say.reading != Reading() or not any(
             turn.speaker == Speaker.ELDER for turn in turns
         ):
             return self.template.phrase(say, turns)
@@ -101,18 +140,10 @@ class LLMPhraser:
             else:
                 # Support replies from older prompts that already include the exact catalog question.
                 acknowledgment = text.removesuffix(say.question).strip()
-                if (
-                    not acknowledgment
-                    or len(acknowledgment) > _ACKNOWLEDGMENT_LIMIT
-                    or any(marker in acknowledgment for marker in ("?", "？"))
-                    or re.search(r"[.!。！].*\S", acknowledgment)
-                    or _QUESTION_ENDING.search(acknowledgment)
-                    or not _DECLARATIVE_ENDING.search(acknowledgment)
-                ):
+                if not speakable_acknowledgment(acknowledgment):
                     reason = "acknowledgment"
                 else:
-                    if any(turn.speaker == Speaker.AI and turn.text.startswith(acknowledgment + " ")
-                           for turn in turns[-6:]):
+                    if already_said(acknowledgment, turns):
                         return PhrasedText(say.question, "fallback:repeated_acknowledgment")
                     return PhrasedText(f"{acknowledgment} {say.question}", "llm")
         return PhrasedText(self.template.phrase(say, turns).text, f"fallback:{reason}")

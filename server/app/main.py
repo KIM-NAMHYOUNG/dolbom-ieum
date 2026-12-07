@@ -19,6 +19,7 @@ from app.api import router
 from app.demo import seed_demo_records
 from app.demo_api import router as demo_router
 from app.demo_runtime import DemoRuntime, DemoRuntimeMiddleware
+from app.dialogue.listening import Listener, claude_reader
 from app.dialogue.phrasing import LLMPhraser, TemplatePhraser
 from app.dialogue.machine import Say, SayKind
 from app.dialogue.natural_fastpath import fast_acknowledgment_texts
@@ -88,14 +89,18 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
         data = PROJECT_ROOT / "data"
         application.state.question_bank = load_question_bank(data / "question-references.yaml", application.state.registry)
         lexicon = Lexicon.load(data / "safety" / "lexicon.yaml")
+        claude = dict(api_key=config.emergency_ai_api_key, base_url=config.emergency_ai_base_url,
+                      model=config.emergency_ai_model, timeout_s=config.emergency_ai_timeout_s)
         ai_screen = AIScreen(claude_judge(
-            api_key=config.emergency_ai_api_key, base_url=config.emergency_ai_base_url,
-            model=config.emergency_ai_model, categories=tuple(lexicon.categories), timeout_s=config.emergency_ai_timeout_s,
-            prompt=(data / "prompts" / "emergency_screen_system.md").read_text(encoding="utf-8").strip(),
+            categories=tuple(lexicon.categories),
+            prompt=(data / "prompts" / "emergency_screen_system.md").read_text(encoding="utf-8").strip(), **claude,
         ), config.emergency_ai_timeout_s) if config.emergency_ai else None
         welfare = WelfareCatalog.load(data / "welfare.yaml")
         application.state.speech_prompts = load_prompts(data / "speech_check.yaml")
         guard = OutputGuard.load(data / "safety" / "output_guard.yaml")
+        listener = Listener(claude_reader(
+            prompt=(data / "prompts" / "listen_system.md").read_text(encoding="utf-8").strip(), guard=guard, **claude,
+        ), config.emergency_ai_timeout_s, application.state.registry) if config.listen_ai else None
         dialogue_prompt = (data / "prompts" / "dialogue_system.md").read_text(encoding="utf-8")
         extract_prompt = (data / "prompts" / "extract_system.md").read_text(encoding="utf-8")
         language_model = llm if llm is not None else build_llm(config)
@@ -174,6 +179,8 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
         with ExitStack() as resources:
             if ai_screen is not None:
                 resources.callback(ai_screen.close)
+            if listener is not None:
+                resources.callback(listener.close)
             if application.state.tts_http is not None:
                 resources.callback(application.state.tts_http.close)
             def build_workspace(session_path, draft_path, day):
@@ -197,7 +204,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
                         language_model, extract_prompt, config.max_silences, clock, new_id,
                         prepared_wait_s=config.llm_timeout_s + 0.5, on_prepared=schedule_prepared,
                         question_bank=application.state.question_bank,
-                        on_prompt=schedule_catalog, ai_screen=ai_screen, welfare=welfare,
+                        on_prompt=schedule_catalog, ai_screen=ai_screen, listener=listener, welfare=welfare,
                     )
                     calls_database = CallStore(session_database.engine if session_database is not None else None)
                     building.callback(calls_database.close)
@@ -284,7 +291,8 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
     def health(request: Request):
         config: Settings = request.app.state.settings
         return {"ok": True, "stt": config.stt_provider, "tts": config.tts_provider, "llm": config.llm_provider,
-                "emergency_ai": config.emergency_ai_model if config.emergency_ai else "none"}
+                "emergency_ai": config.emergency_ai_model if config.emergency_ai else "none",
+                "listen_ai": config.emergency_ai_model if config.listen_ai else "none"}
 
     @application.get("/api/questionnaire")
     def questionnaire(request: Request):

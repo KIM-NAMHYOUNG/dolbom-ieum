@@ -1,6 +1,8 @@
+from array import array
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from io import BytesIO
+from itertools import groupby
 from pathlib import Path
 from threading import Event
 import sqlite3
@@ -84,3 +86,32 @@ def test_catalog_warming_and_playback_share_a_render_and_can_retry_failure():
         release.set()
         assert warm.result() == speak.result()
     assert calls == ["질문"]
+
+
+def test_new_words_are_synthesized_alone_and_joined_to_the_ready_question(tmp_path):
+    def clip(level, count):
+        content = BytesIO()
+        with wave.open(content, "wb") as output:
+            output.setparams((1, 2, 1000, 0, "NONE", "not compressed"))
+            output.writeframes(array("h", [0] * 500 + [level] * count + [0] * 500).tobytes())
+        return content.getvalue()
+
+    clips = {"손주가 다녀갔군요.": clip(1000, 100), "한 번만 더 여쭐게요.": clip(2000, 100), "잘 주무셨어요?": clip(3000, 100)}
+    ready = {"한 번만 더 여쭐게요.", "잘 주무셨어요?"}
+    cache = SpeechCache(ready, persistent=PersistentCatalogAudio(tmp_path / "clips.sqlite3", ready))
+    asked = []
+
+    def synthesize(text):
+        asked.append(text)
+        return clips[text], "audio/wav"
+
+    for text in sorted(ready):
+        cache.get_or_generate(text, synthesize)
+    asked.clear()
+    audio, media_type = cache.get_or_generate("손주가 다녀갔군요. 한 번만 더 여쭐게요. 잘 주무셨어요?", synthesize)
+    assert (asked, media_type) == (["손주가 다녀갔군요."], "audio/wav")
+    with wave.open(BytesIO(audio)) as source:
+        samples = array("h", source.readframes(source.getnframes()))
+    assert [level for level, _ in groupby(samples) if level] == [1000, 2000, 3000]
+    pauses = [len(list(run)) for level, run in groupby(samples) if not level]
+    assert pauses[0] == pauses[-1] == 500 and all(300 <= pause <= 450 for pause in pauses[1:-1])

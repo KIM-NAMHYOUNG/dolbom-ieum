@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import Field, StringConstraints
 
 from app.api import invoke
+from app.dialogue.phrasing import elder_questions
 from app.dialogue.service import CheckinService
 from app.domain.drafting import format_fact_value
 from app.domain.models import (
@@ -98,7 +99,7 @@ def _source_rows(record: SessionRecord, registry: Registry) -> list[InterviewRow
             question = None
         response = responses.get(question.index) if question else None
         direct = response is not None and (response[0].domain, response[0].item) == key
-        raw = response[3] if direct else answer_summary(answer, "")
+        raw = answer_summary(answer, response[0].question if direct else "")
         summary = None
         if raw and fact.value is not None and fact.certainty != Certainty.UNCONFIRMED:
             if type(fact.value) is bool and item.key in _BOOL_SUMMARIES:
@@ -110,7 +111,7 @@ def _source_rows(record: SessionRecord, registry: Registry) -> list[InterviewRow
                 summary += " (추정)"
             if fact.period == ObservationPeriod.EARLIER:
                 summary = "과거 상태 · " + summary
-        elif direct:
+        elif direct and response[2] is not None:
             # Uncoded remarks can still describe part of the answer to this particular question.
             summary = raw
         if question is not None:
@@ -204,7 +205,7 @@ def _view(checkin: CheckinService, record: SessionRecord, channel):
         "channel": channel, "revision": revision,
         "status": saved.status if saved else DraftStatus.DRAFT, "note": saved.note if saved else "",
         "approved_at": saved.approved_at if saved else None, "can_edit": reason is None,
-        "read_only_reason": reason, "rows": rows,
+        "read_only_reason": reason, "rows": rows, "elder_questions": elder_questions(record.session),
     }
 
 

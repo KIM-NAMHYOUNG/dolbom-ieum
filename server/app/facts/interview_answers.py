@@ -7,7 +7,7 @@ from app.dialogue.machine import AgendaItem
 from app.domain.answers import conversation_intent, is_instruction_answer, is_uncertain_answer
 from app.domain.models import Speaker, Turn
 from app.domain.registry import Registry
-from app.facts.extract import legacy_questions
+from app.facts.extract import asked_again, legacy_questions
 from app.store import SessionRecord
 
 
@@ -40,7 +40,7 @@ def question_responses(record: SessionRecord, registry: Registry) -> Iterator[tu
         question = turns.get(index)
         if question is None or question.speaker != Speaker.AI:
             continue
-        answer = turns.get(index + 1)
+        answer = None if asked_again(asked, record.session, index) else turns.get(index + 1)
         if (answer is None or answer.speaker != Speaker.ELDER or conversation_intent(answer.text)
                 or is_instruction_answer(answer.text)):
             answer = None

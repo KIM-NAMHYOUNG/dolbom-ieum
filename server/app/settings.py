@@ -75,6 +75,7 @@ class Settings:
     emergency_ai_base_url: str = MONOROUTER_URL
     emergency_ai_model: str = CLAUDE_MODEL
     emergency_ai_timeout_s: float = 3.0
+    listen_ai: bool = False
 
     @property
     def streams_speech(self) -> bool:
@@ -107,6 +108,8 @@ class Settings:
             if not self.emergency_ai_api_key:
                 raise ValueError("EMERGENCY_AI_API_KEY is required when EMERGENCY_AI=1")
             voice_base_url(self.emergency_ai_base_url, "EMERGENCY_AI_BASE_URL")
+        elif self.listen_ai:
+            raise ValueError("LISTEN_AI=1 needs EMERGENCY_AI=1")
         for variable, timeout in (("STT_TIMEOUT_S", self.stt_timeout_s), ("TTS_TIMEOUT_S", self.tts_timeout_s),
                                   ("EMERGENCY_AI_TIMEOUT_S", self.emergency_ai_timeout_s)):
             if not isfinite(timeout) or timeout <= 0:
@@ -171,4 +174,5 @@ class Settings:
             emergency_ai_base_url=os.environ.get("EMERGENCY_AI_BASE_URL", "").strip() or MONOROUTER_URL,
             emergency_ai_model=os.environ.get("EMERGENCY_AI_MODEL", "").strip() or CLAUDE_MODEL,
             emergency_ai_timeout_s=float(os.environ.get("EMERGENCY_AI_TIMEOUT_S", "3")),
+            listen_ai=os.environ.get("LISTEN_AI") == "1",
         )

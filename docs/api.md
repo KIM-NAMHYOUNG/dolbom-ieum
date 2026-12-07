@@ -56,7 +56,7 @@ interface SessionView {
 
 | 방법 | 경로 | 본문 | 응답 | 오류 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/health` | 없음 | `{ok, stt, tts, llm, emergency_ai}`. `emergency_ai`는 모델 이름이나 `none` | 없음 |
+| GET | `/api/health` | 없음 | `{ok, stt, tts, llm, emergency_ai, listen_ai}`. `emergency_ai`와 `listen_ai`는 모델 이름이나 `none` | 없음 |
 | GET | `/api/domains` | 없음 | `DomainSpec[]` | 없음 |
 | GET | `/api/clients` | 없음 | `SupportPlan[]` | 없음 |
 | GET | `/api/clients/{client_id}/sessions` | 없음 | `SessionView[]` (최근 것이 먼저) | 404 대상자 없음 |

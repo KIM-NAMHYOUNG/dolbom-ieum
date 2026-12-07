@@ -22,7 +22,7 @@ type RecordsProps = {
   returnSessionId?: string | null;
 };
 
-const channels = { web: "웹 안부 전화", demo: "모의 통화", checkin: "글 안부 대화" };
+const channels = { web: "웹 안부 전화", demo: "모의 통화", checkin: "글 안부 대화", visit: "대면 면담" };
 const recordFilters: { value: RecordFilter; label: string }[] = [
   { value: "all", label: "전체" },
   { value: "pending", label: "검토 대기" },

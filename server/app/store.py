@@ -1,5 +1,6 @@
 from contextlib import contextmanager
 from dataclasses import dataclass, field, fields
+from datetime import datetime
 from pathlib import Path
 from threading import Lock
 from typing import Literal
@@ -28,6 +29,7 @@ class SessionRecord:
     asked_items: dict[int, AgendaItem] = field(default_factory=dict)
     fact_reviews: list[FactReviewAudit] = field(default_factory=list)
     interview_review: InterviewReview | None = None
+    welfare_handled_at: datetime | None = None
     # Serializes one session's turns while the store lock is released for LLM phrasing.
     # Take it before Store.lock, never while holding Store.lock.
     turn_lock: Lock = field(default_factory=Lock, repr=False, compare=False)

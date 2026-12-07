@@ -2,16 +2,13 @@ import { useEffect, useState } from "react";
 import type { Dispatch, SetStateAction } from "react";
 import { apiErrorMessage, getAlerts, updateAlertStatus } from "./api";
 import type { Alert, DomainSpec, Severity, SupportPlan } from "./api";
-import { alertStatusLabels, formatFactValue, severityLabels, sourceLabels } from "./presentation";
+import { watchAlerts } from "./care-api";
+import { emergencyBrief } from "./careProgress";
+import EmergencyBrief from "./EmergencyBrief";
+import { alertStatusLabels, emergencyHotlines, emergencyLabels, formatFactValue, severityLabels, sourceLabels } from "./presentation";
 import { callsLink, staffLink } from "./route";
 
 const severities: Severity[] = ["urgent", "warning", "watch"];
-const emergencyLabels: Record<string, string> = {
-  physical: "신체 응급 표현",
-  self_harm_attempt: "자해 시도 표현",
-  self_harm: "자살·자해 생각 표현",
-  abuse: "학대 의심 표현",
-};
 
 function ruleLabel(alert: Alert, domains: DomainSpec[]): string | null {
   if (alert.source === "no_answer") {
@@ -23,6 +20,7 @@ function ruleLabel(alert: Alert, domains: DomainSpec[]): string | null {
     const label = emergencyLabels[category];
     if (!label) return null;
     if (alert.rule_id.endsWith(".denied")) return `${label} 이후 응급 여부를 명확히 부정함`;
+    if (alert.rule_id.endsWith(".visit")) return `${label} · 면담자가 다시 확인할 내용`;
     return alert.rule_id.endsWith(".unanswered") ? `${label} 이후 확인 질문에 응답 없음` : label;
   }
   for (const domain of domains) {
@@ -39,7 +37,7 @@ function ruleLabel(alert: Alert, domains: DomainSpec[]): string | null {
 
 export function AlertCard({ alert, domains, details }: {
   alert: Alert; domains: DomainSpec[];
-  details?: { alias: string; busy: boolean; onAdvance: () => void; onOpenSession: (sessionId: string) => void };
+  details?: { plan: SupportPlan | undefined; alias: string; busy: boolean; onAdvance: () => void; onOpenSession: (sessionId: string) => void };
 }) {
   const rule = ruleLabel(alert, domains);
   return <article className={`alert-card severity-${alert.severity}`} data-source={alert.source}>
@@ -60,6 +58,8 @@ export function AlertCard({ alert, domains, details }: {
         {alert.evidence_quotes.map((quote, index) => <blockquote key={index}>{quote}</blockquote>)}
         {rule && <p className="alert-rule-source">규칙 코드 <code>{alert.rule_id}</code></p>}
       </details>}
+    {details?.plan && rule && alert.severity === "urgent" && alert.source === "emergency_rule" && alert.status !== "resolved"
+      && <EmergencyBrief hotline={emergencyHotlines[alert.rule_id.split(".")[1]]} text={emergencyBrief({ alert, plan: details.plan, label: rule })}/>}
     {details && <div className="alert-actions">
       {alert.session_id === null ? <a href={callsLink({ callId: alert.call_id })}>통화 내역 보기</a>
         : <a href={staffLink(alert.session_id)} onClick={() => details.onOpenSession(alert.session_id!)}>안부 기록 보기</a>}
@@ -103,6 +103,9 @@ export default function AlertInbox({ plans, domains, alerts, setAlerts, revision
     return () => controller.abort();
   }, [revision, retry, saving, setAlerts]);
 
+  // Saving a status stops the watch, so an older list cannot undo it.
+  useEffect(() => saving ? undefined : watchAlerts(setAlerts), [saving, setAlerts]);
+
   async function advance(alert: Alert) {
     if (saving || loading || alert.status === "resolved") return;
     setSaving(true);
@@ -143,14 +146,17 @@ export default function AlertInbox({ plans, domains, alerts, setAlerts, revision
       return <div className="inbox-group" key={severity}>
         <h3>{severityLabels[severity]} {group.length}건</h3>
         <ul>
-          {group.map((alert) => <li key={alert.id}>
-            <AlertCard alert={alert} domains={domains} details={{
-              alias: plans.find((plan) => plan.client.id === alert.client_id)?.client.alias ?? alert.client_id,
-              busy: saving || loading || loadError !== null,
-              onAdvance: () => void advance(alert),
-              onOpenSession,
-            }} />
-          </li>)}
+          {group.map((alert) => {
+            const plan = plans.find((plan) => plan.client.id === alert.client_id);
+            return <li key={alert.id}>
+              <AlertCard alert={alert} domains={domains} details={{
+                plan, alias: plan?.client.alias ?? alert.client_id,
+                busy: saving || loading || loadError !== null,
+                onAdvance: () => void advance(alert),
+                onOpenSession,
+              }} />
+            </li>;
+          })}
         </ul>
       </div>;
     })}

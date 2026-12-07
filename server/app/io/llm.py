@@ -4,11 +4,12 @@ import json
 import re
 from typing import Literal, Protocol, TypeVar
 
+import anthropic
 import openai
 from pydantic import BaseModel, ValidationError
 
 from app.io.pseudonymization import Pseudonymizer
-from app.settings import Settings
+from app.settings import CLAUDE_MODEL, MONOROUTER_URL, Settings
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,35 @@ class OpenAICompatProvider:
         if not content or not content.strip():
             raise LLMError("Empty completion")
         return content
+
+
+class ClaudeProvider:
+    """Sorts a finished conversation into facts. Calls in progress never wait for it."""
+
+    name = "claude"
+    max_tokens = 8000  # Thinking counts toward this, so the request's own limit is too small.
+
+    def __init__(self, base_url: str, model: str, api_key: str, timeout_s: float):
+        self.model = model
+        self.client = anthropic.Anthropic(base_url=base_url, api_key=api_key, timeout=timeout_s, max_retries=0)
+
+    def complete(self, request: LLMRequest) -> str:
+        output = {"effort": "low"}
+        if request.json_schema is not None:
+            output["format"] = {"type": "json_schema", "schema": anthropic.transform_schema(request.json_schema)}
+        try:
+            response = self.client.messages.create(
+                model=self.model, max_tokens=self.max_tokens, system=request.system, output_config=output,
+                messages=[{"role": message.role, "content": message.content} for message in request.messages],
+            )
+        except anthropic.AnthropicError as exc:
+            raise LLMError(str(exc)) from exc
+        if response.stop_reason != "end_turn":
+            raise LLMError("Completion did not finish")
+        text = "".join(block.text for block in response.content if block.type == "text")
+        if not text.strip():
+            raise LLMError("Empty completion")
+        return text
 
 
 class ScriptedProvider:
@@ -147,6 +177,9 @@ PROVIDERS: dict[str, Callable[[Settings], Provider]] = {
     "openai_compat": lambda s: OpenAICompatProvider(
         s.llm_base_url, s.llm_model, s.llm_api_key, s.llm_timeout_s, s.llm_extraction_timeout_s,
     ),
+    "claude": lambda s: ClaudeProvider(
+        s.llm_base_url or MONOROUTER_URL, s.llm_model or CLAUDE_MODEL, s.llm_api_key, s.llm_extraction_timeout_s,
+    ),
 }
 
 
@@ -155,7 +188,7 @@ def build_llm(settings: Settings, *, purpose: Literal["extraction", "dialogue"] 
         raise ValueError("LLM purpose must be extraction or dialogue")
     if purpose == "dialogue" and settings.llm_dialogue_model:
         settings = replace(settings, llm_model=settings.llm_dialogue_model)
-    if settings.llm_provider == "none":
+    if settings.llm_provider == "none" or (settings.llm_provider == "claude" and purpose == "dialogue"):
         return None
     if settings.llm_provider == "codex_cli":
         from app.io.codex_cli import CodexCLIProvider

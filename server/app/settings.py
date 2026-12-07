@@ -11,7 +11,7 @@ LOCAL_TTS_URL = "http://127.0.0.1:8094/v1"
 LOCAL_TTS_MODEL = "supertonic-3"
 LOCAL_TTS_VOICE = "F3"
 MONOROUTER_URL = "https://monogpt.kr/api/monorouter/v1/anthropic"
-EMERGENCY_AI_MODEL = "claude-haiku-5-5"
+CLAUDE_MODEL = "claude-haiku-5-5"
 
 
 def voice_base_url(value: str | None, variable: str) -> str:
@@ -73,7 +73,7 @@ class Settings:
     emergency_ai: bool = False
     emergency_ai_api_key: str | None = None
     emergency_ai_base_url: str = MONOROUTER_URL
-    emergency_ai_model: str = EMERGENCY_AI_MODEL
+    emergency_ai_model: str = CLAUDE_MODEL
     emergency_ai_timeout_s: float = 3.0
 
     @property
@@ -85,6 +85,8 @@ class Settings:
             raise ValueError("DEMO_PASSCODE is required unless DEV_NO_AUTH=1")
         if self.llm_provider == "openai_compat" and (not self.llm_base_url or not self.llm_model):
             raise ValueError("LLM_BASE_URL and LLM_MODEL are required for openai_compat")
+        if self.llm_provider == "claude" and self.llm_api_key in ("", "EMPTY"):
+            raise ValueError("LLM_API_KEY is required for claude")
         if not isfinite(self.llm_timeout_s) or self.llm_timeout_s <= 0:
             raise ValueError("LLM_TIMEOUT_S must be a positive finite number")
         if not isfinite(self.llm_extraction_timeout_s) or self.llm_extraction_timeout_s <= 0:
@@ -167,6 +169,6 @@ class Settings:
             emergency_ai=os.environ.get("EMERGENCY_AI") == "1",
             emergency_ai_api_key=os.environ.get("EMERGENCY_AI_API_KEY", "").strip() or None,
             emergency_ai_base_url=os.environ.get("EMERGENCY_AI_BASE_URL", "").strip() or MONOROUTER_URL,
-            emergency_ai_model=os.environ.get("EMERGENCY_AI_MODEL", "").strip() or EMERGENCY_AI_MODEL,
+            emergency_ai_model=os.environ.get("EMERGENCY_AI_MODEL", "").strip() or CLAUDE_MODEL,
             emergency_ai_timeout_s=float(os.environ.get("EMERGENCY_AI_TIMEOUT_S", "3")),
         )

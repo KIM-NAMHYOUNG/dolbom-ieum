@@ -59,11 +59,12 @@ def test_start_contract_and_offline_completion(client):
     session_id = view["id"]
     assert set(view) == {"id", "client_id", "state", "started_at", "ended_at", "turns",
                          "awaiting_reply", "alerts", "facts", "rejected_facts", "extraction", "extraction_note",
-                         "asked_questions"}
+                         "asked_questions", "interviewer"}
     assert view | {"id": "session", "started_at": "time", "turns": []} == {
         "id": "session", "client_id": "c001", "state": "in_progress", "started_at": "time",
         "ended_at": None, "turns": [], "awaiting_reply": True, "alerts": [], "facts": [],
         "rejected_facts": 0, "extraction": "not_started", "extraction_note": None, "asked_questions": [],
+        "interviewer": None,
     }
     assert datetime.fromisoformat(view["started_at"]).utcoffset() is not None
     assert view["turns"] == [{"index": 0, "speaker": "ai", "text": GREETING, "at": view["turns"][0]["at"]}]
@@ -73,12 +74,14 @@ def test_start_contract_and_offline_completion(client):
         assert view["turns"][-2]["text"] == "세 끼요"
         assert view["awaiting_reply"] is True
     view = reply(client, session_id)
+    assert view["turns"][-1]["text"].endswith("담당 선생님께 알아봐 달라고 남겨 드릴까요?")
+    view = reply(client, session_id)
     assert view["turns"][-1]["text"] == "오늘 여쭤볼 건 다 여쭤봤어요. 혹시 더 하시고 싶은 말씀 있으세요?"
     view = reply(client, session_id, "없어요")
     assert (view["state"], view["awaiting_reply"], view["extraction"]) == ("completed", False, "pending")
     assert view["turns"][-1]["text"] == "이야기 나눠 주셔서 고마워요. 다음에 또 안부 여쭐게요. 편안한 하루 보내세요."
     assert datetime.fromisoformat(view["ended_at"]) >= datetime.fromisoformat(view["started_at"])
-    assert [t["index"] for t in view["turns"]] == list(range(27))
+    assert [t["index"] for t in view["turns"]] == list(range(29))
     final = client.get(f"/api/sessions/{session_id}").json()
     assert (final["state"], final["facts"], final["rejected_facts"], final["extraction"], final["extraction_note"]) == (
         "completed", [], 0, "skipped", "LLM이 연결되지 않아 사실 추출을 건너뛰었어요.",
@@ -94,7 +97,7 @@ def test_llm_extraction_keeps_screened_facts():
     provider = ScriptedProvider(["그러셨군요. 안부 여쭐게요.", json.dumps(extraction, ensure_ascii=False)])
     with TestClient(create_app(Settings(dev_no_auth=True), LLM(provider))) as client:
         view = start(client)
-        for i in range(13):
+        for i in range(14):
             view = reply(client, view["id"], "두 끼 먹었어" if i == 1 else "그냥 그래요")
         assert (view["state"], view["extraction"]) == ("completed", "pending")
         final = client.get(f"/api/sessions/{view['id']}").json()

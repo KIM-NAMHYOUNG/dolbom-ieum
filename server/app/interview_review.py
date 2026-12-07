@@ -129,6 +129,8 @@ def _source_rows(record: SessionRecord, registry: Registry) -> list[InterviewRow
 
     seen = {key for key, _ in rows.values()}
     for entry in record.agenda:
+        if entry.domain is None:
+            continue
         domain = registry[entry.domain]
         # Some saved agendas contain only the question, from before item IDs were persisted.
         key = (entry.domain, entry.item or domain.question_items.get(entry.question))
@@ -245,7 +247,10 @@ def _save(checkin: CheckinService, session_id: str, channel, body: ReviewEdit, a
 def _context(request: Request, session_id: str):
     calls = request.app.state.call_service
     # Call mutations acquire the call lock before the session lock. Read the call first.
-    return calls.checkin, session_id, calls.database.mode_for_session(session_id)
+    channel = calls.database.mode_for_session(session_id)
+    if invoke(calls.checkin._locked_record, session_id).session.interviewer:
+        channel = "visit"
+    return calls.checkin, session_id, channel
 
 
 @router.get("/sessions/{session_id}/interview-review")

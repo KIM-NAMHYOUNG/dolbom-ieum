@@ -18,6 +18,7 @@ from app.domain.models import (
     Alert, AlertSource, AlertStatus, CallAlert, Session, SessionState, Speaker, Turn, UpcomingCheckin, Weekday,
 )
 from app.domain.registry import Registry
+from app.domain.welfare import WelfareCatalog, WelfareOffer, WelfareTip, offer_in
 from app.facts.checks import screen
 from app.facts.extract import extract_facts
 from app.io.llm import LLM
@@ -73,7 +74,8 @@ class CheckinService:
                  on_prepared: Callable[[str, tuple[tuple[str, str], ...]], None] | None = None,
                  question_bank: QuestionBank | None = None,
                  on_prompt: Callable[[tuple[str, ...]], None] | None = None,
-                 ai_screen: Callable[[str], EmergencyHit | None] | None = None):
+                 ai_screen: Callable[[str], EmergencyHit | None] | None = None,
+                 welfare: WelfareCatalog | None = None):
         self.store = store
         self.registry = registry
         self.lexicon = lexicon
@@ -89,6 +91,7 @@ class CheckinService:
         self.question_bank = question_bank
         self.on_prompt = on_prompt
         self.ai_screen = ai_screen
+        self.welfare = welfare
 
     def _record(self, session_id: str) -> SessionRecord:
         try:
@@ -156,10 +159,12 @@ class CheckinService:
 
     def _completed(self, client_id: str) -> list[SessionRecord]:
         # A fall or skipped meal reported before stopping early still counts toward change rules.
+        # An interview goes on after an emergency, so its other answers count too.
         return sorted(
             (r for r in self.store.sessions.values()
              if r.session.client_id == client_id and r.session.ended_at is not None
-             and r.session.state in (SessionState.COMPLETED, SessionState.STOPPED)),
+             and (r.session.state in (SessionState.COMPLETED, SessionState.STOPPED)
+                  or (r.session.interviewer and r.session.state == SessionState.ESCALATED))),
             key=lambda r: r.session.ended_at,
         )
 
@@ -167,10 +172,28 @@ class CheckinService:
         turn = Turn(index=len(record.session.turns), speaker=speaker, text=text, at=self.clock())
         record.session = record.session.model_copy(update={"turns": [*record.session.turns, turn]})
 
-    def start(self, client_id: str) -> SessionView:
+    def welfare_offers(self, client_id: str | None = None) -> list[WelfareOffer]:
+        """Tips told so far, oldest first. The caller must hold Store.lock."""
+        if self.welfare is None:
+            return []
+        offers = [offer_in(record, self.welfare) for record in self.store.sessions.values()
+                  if client_id in (None, record.session.client_id)]
+        return sorted((offer for offer in offers if offer and offer.offered_at), key=lambda offer: offer.offered_at)
+
+    def welfare_today(self, client_id: str) -> tuple[WelfareTip | None, bool]:
+        """The client's tip for today and whether it was already told. The caller must hold Store.lock."""
+        if self.welfare is None:
+            return None, False
+        today = self.clock().astimezone(KOREA_TIME).date()
+        told = [(offer.offered_at.astimezone(KOREA_TIME).date(), offer.tip_id)
+                for offer in self.welfare_offers(client_id)]
+        return self.welfare.for_day(self.store.plans[client_id], today, told), any(day == today for day, _ in told)
+
+    def plan_agenda(self, client_id: str) -> tuple[AgendaItem, ...]:
         if client_id not in self.store.plans:
             raise UnknownClient(client_id)
         with self.store.lock:
+            tip, told = self.welfare_today(client_id)
             completed = self._completed(client_id)
             previous_facts = tuple(
                 fact for visit in completed if visit.extraction == "done"
@@ -179,6 +202,12 @@ class CheckinService:
         agenda = plan_agenda(self.registry, self.store.plans[client_id], previous_facts)
         if self.question_bank and any(self.question_bank.by_text(item.question) is None for item in agenda):
             raise InvalidReply("출처가 연결되지 않은 안부 질문이 있어요.")
+        if tip is None or told:
+            return agenda
+        return (*agenda, AgendaItem(None, tip.spoken, reason="welfare", welfare_id=tip.id))
+
+    def start(self, client_id: str) -> SessionView:
+        agenda = self.plan_agenda(client_id)
         state, actions = machine.start(agenda)
         record = SessionRecord(Session(
             id=self.new_id(), client_id=client_id, state=SessionState.IN_PROGRESS,
@@ -223,7 +252,7 @@ class CheckinService:
         if isinstance(dialogue.phase, Checking):
             item = agenda[dialogue.phase.cursor]
             specification = next((entry for entry in self.registry[item.domain].items
-                                  if entry.key == item.item), None)
+                                  if entry.key == item.item), None) if item.domain else None
             unclear = bool(specification and specification.kind == "count" and "몇" in item.question
                            and is_unclear_count_answer(text))
         event = ElderSaid(text, hit, self.lexicon.is_negative(text), unclear, conversation_intent(text))
@@ -481,10 +510,12 @@ class CheckinService:
                 record.extracting = True
                 record.extraction_note = None
             session = record.session
+            offer = offer_in(record, self.welfare) if self.welfare else None
+            plain_reply = offer.reply_turn if offer and offer.answer in ("yes", "no") else None
         stage = "extract"
         try:
             result = extract_facts(self.llm, self.registry, session, self.extract_prompt,
-                                   asked_items=record.asked_items)
+                                   asked_items=record.asked_items, ignored_turn=plain_reply)
             stage = "screen"
             screened = screen(result.facts, session, self.registry)
         except Exception as exc:

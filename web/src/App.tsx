@@ -6,6 +6,8 @@ import ClientsPage from "./ClientsPage";
 import InterviewReportPage from "./InterviewReportPage";
 import CallsPage from "./CallsPage";
 import RecordsPage from "./RecordsPage";
+import ProcessPage from "./ProcessPage";
+import VisitPage from "./VisitPage";
 import VoicePage from "./VoicePage";
 import WebCallPage from "./WebCallPage";
 import AppShell from "./AppShell";
@@ -50,6 +52,8 @@ export default function App() {
       case "records": return <RecordsPage clientId={route.clientId} sessionId={null} from="records" filter={route.filter} day={route.day}/>;
       case "review": return <RecordsPage clientId={route.clientId} sessionId={route.sessionId} from={route.from} filter={route.filter} day={route.day} callFilter={route.callFilter} callDay={route.callDay} returnSessionId={route.returnSessionId}/>;
       case "report": return <InterviewReportPage key={route.sessionId} sessionId={route.sessionId} />;
+      case "visit": return <VisitPage key={route.clientId} clientId={route.clientId} sessionId={route.sessionId}/>;
+      case "process": return <ProcessPage />;
       case "voice": return <VoicePage />;
       default: { const exhaustive: never = route; return exhaustive; }
     }

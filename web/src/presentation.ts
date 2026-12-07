@@ -5,6 +5,10 @@ export const stateLabels: Record<SessionState, string> = {
 };
 export const severityLabels: Record<Severity, string> = { urgent: "긴급", warning: "경고", watch: "주의" };
 export const sourceLabels: Record<Alert["source"], string> = { emergency_rule: "응급 규칙", change_rule: "변화 규칙", no_answer: "무응답" };
+export const emergencyLabels: Record<string, string> = {
+  physical: "신체 응급 표현", self_harm_attempt: "자해 시도 표현", self_harm: "자살·자해 생각 표현", abuse: "학대 의심 표현",
+};
+export const emergencyHotlines: Record<string, string> = { physical: "119", self_harm_attempt: "119", self_harm: "109", abuse: "1577-1389" };
 export const alertStatusLabels: Record<Alert["status"], string> = { new: "새 알림", acknowledged: "확인", resolved: "조치 완료" };
 export const certaintyLabels: Record<Certainty, string> = { confirmed: "확인", inferred: "추정", unconfirmed: "미확인" };
 export const periodLabels: Record<Period, string> = { today: "오늘", since_last: "지난 안부 이후", earlier: "그 전" };

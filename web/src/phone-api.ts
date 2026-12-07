@@ -38,7 +38,7 @@ export interface CallHistoryRow {
   session_id: string | null;
   client_id: string;
   alias: string;
-  channel: "web" | "demo" | "checkin";
+  channel: "web" | "demo" | "checkin" | "visit";
   occurred_at: string | null;
   state: CallStatus | "scheduled";
   review_status: "pending" | "draft" | "approved" | null;
@@ -104,7 +104,7 @@ export const getCallHistory = (signal?: AbortSignal) => request({
     if (!callId && !sessionId) invalid();
     return {
       call_id: callId, session_id: sessionId, client_id: text(row.client_id), alias: text(row.alias),
-      channel: literal(row.channel, ["web", "demo", "checkin"]), occurred_at: nullable(row.occurred_at, timestamp),
+      channel: literal(row.channel, ["web", "demo", "checkin", "visit"]), occurred_at: nullable(row.occurred_at, timestamp),
       state: literal(row.state, ["scheduled", "queued", "ringing", "in_progress", "completed", "stopped", "escalated", "no_answer", "cancelled"]),
       review_status: nullable(row.review_status, value => literal(value, ["pending", "draft", "approved"])),
     };

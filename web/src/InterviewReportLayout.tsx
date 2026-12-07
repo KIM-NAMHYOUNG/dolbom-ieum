@@ -21,7 +21,7 @@ export function InterviewHeading({ session, alias }: { session: SessionView; ali
     </div>
     <dl className="interview-meta">
       <div><dt>대상자</dt><dd>{alias}</dd></div>
-      <div><dt>면담 진행</dt><dd>돌봄이음 AI</dd></div>
+      <div><dt>면담 진행</dt><dd>{session.interviewer ?? "돌봄이음 AI"}</dd></div>
       <div><dt>시작 시각</dt><dd>{session.started_at ? <time dateTime={session.started_at}>{formatStartTime(session.started_at)}</time> : "시작 시각 미기록"}</dd></div>
       <div><dt>종료 시각</dt><dd>{session.ended_at ? <time dateTime={session.ended_at}>{formatStartTime(session.ended_at)}</time>
         : session.state === "in_progress" ? "진행 중" : "종료 시각 미기록"}</dd></div>

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Literal, TYPE_CHECKING
 
@@ -86,7 +87,7 @@ def _restore_phase(phase):
 
 
 class SavedAgendaItem(Strict):
-    domain: DomainId
+    domain: DomainId | None
     question: str
     item: str | None = None
     reason: str = "primary"
@@ -94,16 +95,18 @@ class SavedAgendaItem(Strict):
     question_id: str | None = None
     questionnaire_version: str | None = None
     source_ids: list[str] = []
+    welfare_id: str | None = None
 
     @classmethod
     def capture(cls, item: AgendaItem) -> SavedAgendaItem:
         return cls(domain=item.domain, question=item.question, item=item.item,
                    reason=item.reason, period=item.period, question_id=item.question_id,
-                   questionnaire_version=item.questionnaire_version, source_ids=list(item.source_ids))
+                   questionnaire_version=item.questionnaire_version, source_ids=list(item.source_ids),
+                   welfare_id=item.welfare_id)
 
     def restore(self) -> AgendaItem:
         return AgendaItem(self.domain, self.question, self.item, self.reason, self.period,
-                          self.question_id, self.questionnaire_version, tuple(self.source_ids))
+                          self.question_id, self.questionnaire_version, tuple(self.source_ids), self.welfare_id)
 
 
 class SavedSession(Strict):
@@ -123,6 +126,7 @@ class SavedSession(Strict):
     clarified: list[int] = []
     fact_reviews: list[FactReviewAudit] = []
     interview_review: InterviewReview | None = None
+    welfare_handled_at: datetime | None = None
 
     @classmethod
     def capture(cls, record: SessionRecord) -> SavedSession:
@@ -137,7 +141,7 @@ class SavedSession(Strict):
             asked_items={index: SavedAgendaItem.capture(item) for index, item in record.asked_items.items()},
             clarified=list(record.dialogue.clarified),
             fact_reviews=list(record.fact_reviews),
-            interview_review=record.interview_review,
+            interview_review=record.interview_review, welfare_handled_at=record.welfare_handled_at,
         )
 
     def restore(self, *, recover_interrupted: bool = True) -> SessionRecord:
@@ -156,7 +160,7 @@ class SavedSession(Strict):
             extracting=False if recover_interrupted else self.extracting, changes_checked=self.changes_checked,
             asked_items={index: item.restore() for index, item in self.asked_items.items()},
             fact_reviews=list(self.fact_reviews),
-            interview_review=self.interview_review,
+            interview_review=self.interview_review, welfare_handled_at=self.welfare_handled_at,
         )
 
 

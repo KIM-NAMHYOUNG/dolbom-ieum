@@ -19,6 +19,7 @@ function elderName(alias: string) {
   return alias.includes("어르신") ? alias : `${alias} 어르신`;
 }
 function channel(row: CallHistoryRow) {
+  if (row.channel === "visit") return "대면 면담";
   return row.channel === "checkin" ? "글 안부 대화" : row.channel === "demo" ? "모의 통화" : "웹 안부 전화";
 }
 function statusText(row: CallHistoryRow) {
@@ -27,7 +28,7 @@ function statusText(row: CallHistoryRow) {
   if (row.review_status === "draft") return "초안 저장";
   if (row.review_status === "approved") return "승인 완료";
   if (row.state === "in_progress") return "종료 미확인";
-  if (row.state === "completed") return row.channel === "checkin" ? "대화 완료" : "통화 완료";
+  if (row.state === "completed") return row.channel === "visit" ? "면담 완료" : row.channel === "checkin" ? "대화 완료" : "통화 완료";
   return callResultLabel(row.state);
 }
 function bookingHref(clientId: string) {

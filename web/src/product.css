@@ -299,7 +299,7 @@ dialog.incoming-card::backdrop { background: #191f2826; }
 }
 @media (max-width: 760px) {
   .app-shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
-  .side { grid-row: 2; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; gap: 2px; padding: 3px 6px max(3px, env(safe-area-inset-bottom)); border: 0; border-top: 1px solid #e6e3dd; }
+  .side { grid-row: 2; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); align-items: stretch; gap: 2px; padding: 3px 6px max(3px, env(safe-area-inset-bottom)); border: 0; border-top: 1px solid #e6e3dd; }
   .side .nav-destination, .side .brand { height: auto; min-height: 46px; gap: 2px; margin: 0; font-size: 11px; }
   .brand-mark { width: 21px; height: 21px; border-radius: 6px; }
   .brand-mark svg { width: 15px; height: 15px; }

@@ -10,7 +10,7 @@ import { getInterviewReview, type InterviewReview } from "./session-review-api";
 import "./call-review-list.css";
 
 type Data = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; rows: CallHistoryRow[] };
-const channelLabels = { web: "웹 안부 전화", demo: "모의 통화", checkin: "글 안부 대화" };
+const channelLabels = { web: "웹 안부 전화", demo: "모의 통화", checkin: "글 안부 대화", visit: "대면 면담" };
 const upcomingStates = new Set(["scheduled", "queued", "ringing"]);
 function elderName(alias: string) {
   return alias.includes("어르신") ? alias : `${alias} 어르신`;

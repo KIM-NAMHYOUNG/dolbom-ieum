@@ -7,11 +7,13 @@ import { createWebCall, declineWebCall, endCall, getCall, getClientCalls, markCa
 import type { CallDetail, CallRecord, CallStatus } from "./phone-api";
 import ReceiverHistory from "./ReceiverHistory";
 import ReceiverDirectory from "./ReceiverDirectory";
+import TodayTip from "./TodayTip";
 import { playIncomingRingtone } from "./ringtone";
 import { Icon } from "./icons";
 import "./webcall.css";
 import "./secondary.css";
 import "./receiver.css";
+import "./care-tools.css";
 
 const labels: Record<CallStatus, string> = {
   queued: "예약 대기", ringing: "수신 중", in_progress: "통화 중", completed: "통화 완료", stopped: "중간 종료",
@@ -554,6 +556,7 @@ export default function WebCallPage({ initialClientId, view }: { initialClientId
           {error && <div className="rv-error"><p role="alert">{error}</p>
             {!plans.length && <button type="button" onClick={() => setRetry(value => value + 1)}>대상자 다시 불러오기</button>}</div>}
         </section>
+      {clientId && <TodayTip clientId={clientId}/>}
       {!loadingClients && plans.length > 0 && (
         <details className="rv-settings"><summary><Settings2 aria-hidden="true" size={18} /><strong>음성·수신 설정</strong>
           <span>자동 듣기 {autoListen ? "켬" : "끔"} · 자동 전송 {autoSend ? "켬" : "끔"}</span>

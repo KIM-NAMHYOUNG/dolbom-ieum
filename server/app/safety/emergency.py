@@ -34,6 +34,7 @@ class Category(Strict):
 
 class LexiconData(Strict):
     version: int
+    gap: str
     categories: list[Category]
     idioms: list[str]
     negation_after: list[str]
@@ -55,7 +56,7 @@ class Lexicon:
         self.confirm_no = tuple(map(re.compile, data.confirm_no))
         self.confirm_not_okay = tuple(map(re.compile, data.confirm_not_okay))
         self.patterns = [
-            (category.id, level, re.compile(pattern))
+            (category.id, level, re.compile(pattern.replace("~", data.gap)))
             for category in data.categories
             for level in Level
             for pattern in getattr(category, level.value)

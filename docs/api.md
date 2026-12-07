@@ -89,6 +89,13 @@ interface SessionView {
 
 `Visit.emergency`는 이번 요청에서 찾은 응급이다. `Visit.waiting`은 담당자가 아직 해결하지 않은 이 면담의 응급을 종류마다 하나씩 담는다. 면담을 다시 열면 화면이 이것으로 응급 안내를 다시 보인다. 마친 면담이면 비어 있다.
 
+### 말투 측정
+
+| 방법 | 경로 | 본문 | 응답 | 오류 |
+| --- | --- | --- | --- | --- |
+| GET | `/api/speech-check` | 없음 | `{id, ask, emergency}[]`. `data/speech_check.yaml`의 질문 20개 | 없음 |
+| POST | `/api/speech-check` | `{said, heard}` (500자까지, `heard`는 비어도 됨) | `{cer, caught}`. `caught`는 들린 글이 응급 확인에 걸렸는지다. 알림과 기록을 남기지 않는다 | 422 |
+
 ## 대화 흐름 (v0.1)
 
 1. 인사. AI가 인사하고 안부를 여쭤도 되는지 묻는다.

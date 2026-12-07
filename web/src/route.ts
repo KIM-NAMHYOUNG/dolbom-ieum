@@ -21,7 +21,8 @@ export type Route =
   | { kind: "report"; sessionId: string | null }
   | { kind: "visit"; clientId: string | null; sessionId: string | null }
   | { kind: "process" }
-  | { kind: "voice" };
+  | { kind: "voice" }
+  | { kind: "speech-check" };
 
 export function parseRoute(hash: string): Route {
   const [path, query = ""] = hash.replace(/^#/, "").split("?");
@@ -64,6 +65,7 @@ export function parseRoute(hash: string): Route {
     case "/visit": return { kind: "visit", clientId, sessionId };
     case "/process": return { kind: "process" };
     case "/voice": return { kind: "voice" };
+    case "/speech-check": return { kind: "speech-check" };
     default: return { kind: "home" };
   }
 }

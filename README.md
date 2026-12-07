@@ -57,7 +57,7 @@ GPU 서버의 vLLM이나 개발용 컴퓨터의 Ollama처럼 OpenAI 호환 주�
 
 LLM이 붙으면 질문 앞에 짧은 공감 한마디가 붙고, 안부가 끝난 뒤 사실 추출이 돈다. 응급 안내문과 확인 질문은 LLM과 상관없이 `data/safety/lexicon.yaml`의 고정 문장이다. LLM이 만든 문장에 약 용량, 복약 변경, 병명 추측이 섞이면 버리고 원래 질문을 쓴다(`data/safety/output_guard.yaml`).
 
-안부가 끝난 뒤의 사실 추출만 Claude에 맡길 수도 있다. `LLM_PROVIDER=claude`와 `LLM_API_KEY`를 넣는다. `LLM_BASE_URL`과 `LLM_MODEL`을 비우면 모노라우터의 `claude-haiku-5-5`를 쓴다. 통화 중 질문에는 쓰지 않는다. 켜면 대화 전체가 글로 외부에 나간다. 아직 실제로 불러 본 적이 없고, 쓸지는 팀이 정한다.
+안부가 끝난 뒤의 사실 추출만 Claude에 맡길 수도 있다. `LLM_PROVIDER=claude`와 `LLM_API_KEY`를 넣는다. `LLM_BASE_URL`과 `LLM_MODEL`을 비우면 모노라우터의 `claude-haiku-5-5`를 쓴다. 통화 중 질문에는 쓰지 않는다. 켜면 대화 전체가 글로 외부에 나간다. 전화번호, 주소, 스스로 밝힌 이름은 가리지만 빠짐없이 가리지는 못한다. 가상 자료로만 쓴다.
 
 ## AI 응급 확인 켜기
 

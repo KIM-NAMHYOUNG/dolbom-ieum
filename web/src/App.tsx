@@ -7,6 +7,7 @@ import InterviewReportPage from "./InterviewReportPage";
 import CallsPage from "./CallsPage";
 import RecordsPage from "./RecordsPage";
 import ProcessPage from "./ProcessPage";
+import SpeechCheckPage from "./SpeechCheckPage";
 import VisitPage from "./VisitPage";
 import VoicePage from "./VoicePage";
 import WebCallPage from "./WebCallPage";
@@ -55,6 +56,7 @@ export default function App() {
       case "visit": return <VisitPage key={route.clientId} clientId={route.clientId} sessionId={route.sessionId}/>;
       case "process": return <ProcessPage />;
       case "voice": return <VoicePage />;
+      case "speech-check": return <SpeechCheckPage />;
       default: { const exhaustive: never = route; return exhaustive; }
     }
   }

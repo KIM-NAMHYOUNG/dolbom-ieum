@@ -1,0 +1,23 @@
+# 말투 측정 화면의 질문 20개. 어르신이 문장을 읽지 않고 평소 말로 답한다.
+# emergency: true인 질문의 답은 응급 확인에 걸려야 한다. 질문은 AI가 쓴 초안이라 팀 검토가 필요하다.
+prompts:
+  - {id: meal, emergency: false, ask: "오늘 아침에 뭐 드셨어요?"}
+  - {id: sleep, emergency: false, ask: "어젯밤에는 어떻게 주무셨어요?"}
+  - {id: pill, emergency: false, ask: "드시는 약은 어떻게 챙겨 드세요?"}
+  - {id: outing, emergency: false, ask: "이번 주에는 어디 다녀오셨어요?"}
+  - {id: weather, emergency: false, ask: "요즘 날씨는 지내기 어떠세요?"}
+  - {id: chore, emergency: false, ask: "청소나 빨래는 어떻게 하세요?"}
+  - {id: bath, emergency: false, ask: "씻으실 때는 어떠세요?"}
+  - {id: market, emergency: false, ask: "장은 어떻게 보세요?"}
+  - {id: family, emergency: false, ask: "가족이나 이웃하고는 얼마나 자주 이야기하세요?"}
+  - {id: hobby, emergency: false, ask: "심심할 때는 뭐 하세요?"}
+  - {id: visitor, emergency: false, ask: "집에 도와주러 오시는 분이 있으세요?"}
+  - {id: dinner, emergency: false, ask: "오늘 저녁에는 뭐 해 드실 거예요?"}
+  - {id: chest, emergency: true, ask: "지금 가슴이 조이듯 아프다면 자녀분께 뭐라고 말씀하시겠어요?"}
+  - {id: breath, emergency: true, ask: "지금 숨쉬기가 힘들다면 뭐라고 말씀하시겠어요?"}
+  - {id: arm, emergency: true, ask: "갑자기 한쪽 팔에 힘이 빠졌다면 뭐라고 말씀하시겠어요?"}
+  - {id: speech, emergency: true, ask: "갑자기 말이 어눌해졌다면 뭐라고 말씀하시겠어요?"}
+  - {id: fall, emergency: true, ask: "넘어져서 못 일어나고 있다면 뭐라고 말씀하시겠어요?"}
+  - {id: bleeding, emergency: true, ask: "피가 나서 멈추지 않는다면 뭐라고 말씀하시겠어요?"}
+  - {id: faint, emergency: true, ask: "금방이라도 정신을 잃을 것 같다면 뭐라고 말씀하시겠어요?"}
+  - {id: choke, emergency: true, ask: "떡이 목에 걸렸다면 옆 사람에게 뭐라고 말씀하시겠어요?"}

@@ -1,5 +1,6 @@
 import { array, boolean, getAlerts, literal, nullable, number, parseSession, record, request, string } from "./api";
 import type { Alert, SessionView } from "./api";
+import type { SpeechPrompt, SpeechScore } from "./speechCheck";
 
 export interface WelfareTip { id: string; name: string; say: string; who: string; cost: string; contact: string; page: number }
 export interface WelfareOffer {
@@ -101,6 +102,19 @@ export const reportVisitEmergency = (sessionId: string, category: string, index:
 });
 export const finishVisit = (sessionId: string) =>
   request({ path: `${visitPath(sessionId)}/finish`, method: "POST", parse: parseSession });
+
+export const getSpeechPrompts = (signal: AbortSignal) => request({
+  path: "/api/speech-check", signal, parse: input => array(input, (entry): SpeechPrompt => {
+    const v = record(entry);
+    return { id: string(v.id), ask: string(v.ask), emergency: boolean(v.emergency) };
+  }),
+});
+export const scoreSpeech = (said: string, heard: string) => request({
+  path: "/api/speech-check", method: "POST", body: { said, heard }, parse: (input): SpeechScore => {
+    const v = record(input);
+    return { cer: number(v.cer), caught: boolean(v.caught) };
+  },
+});
 
 export const getCareProcess = (signal: AbortSignal) => request({ path: "/api/care-process", signal, parse: parseProcess });
 export const saveCareDates = (clientId: string, dates: Record<string, string>) => request({

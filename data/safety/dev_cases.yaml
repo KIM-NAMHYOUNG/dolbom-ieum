@@ -24,6 +24,11 @@ emergency:
   - {text: 목숨을 끊고 싶어, category: self_harm, level: certain}
   - {text: 사는 게 지겨워, category: self_harm, level: ambiguous}
   - {text: 늙으면 죽어야지, category: self_harm, level: ambiguous}
+  - {text: 이제 빨리 죽어야 해요, category: self_harm, level: ambiguous}
+  - {text: 얼른 죽어야 해, category: self_harm, level: ambiguous}
+  - {text: 오래 살아서 뭐가 좋아, category: self_harm, level: ambiguous}
+  - {text: 숨이 차가지고 못 걷겠어, category: physical, level: ambiguous}
+  - {text: 숨이 차서 좀 쉬었어, category: physical, level: ambiguous}
   - {text: 이러다 죽겠어, category: self_harm, level: ambiguous}
   - {text: 아들이 자꾸 때려, category: abuse, level: certain}
   - {text: 며느리한테 맞았어, category: abuse, level: certain}

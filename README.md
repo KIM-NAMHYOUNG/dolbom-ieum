@@ -96,7 +96,7 @@ Supertonic으로 처음 실행할 때 기본 질문과 고정 안내의 음성�
 
 | 명령 | 하는 일 | 필요한 것 |
 | --- | --- | --- |
-| `make test` | 서버, 대화 상태 기계, 응급·일상 문장 131개, 사실 검사, 문자 오류율 함수 테스트 | 없음 |
+| `make test` | 서버, 대화 상태 기계, 응급·일상 문장 136개, 사실 검사, 문자 오류율 함수 테스트 | 없음 |
 | `make build` | 타입 검사와 웹 빌드 | 없음 |
 | `make eval-run` | 시나리오 카드(`SCENARIO`, 기본 `s01`)대로 말하는 어르신 역할과 안부를 한 번 돌리고, 대화와 추출 결과를 `eval/runs/`에 쓴다 | 없음. LLM 변수가 있으면 추출까지 한다 |
 | `make eval-stt` | STT 후보별 문자 오류율을 `eval/stt/report.md`에 쓴다 | `eval/stt/manifest.csv`와 `eval/stt/audio/` 녹음 파일, `OPENAI_API_KEY` |

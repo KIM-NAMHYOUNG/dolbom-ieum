@@ -56,7 +56,7 @@ interface SessionView {
 
 | 방법 | 경로 | 본문 | 응답 | 오류 |
 | --- | --- | --- | --- | --- |
-| GET | `/api/health` | 없음 | `{ok, stt, tts, llm}` | 없음 |
+| GET | `/api/health` | 없음 | `{ok, stt, tts, llm, emergency_ai}`. `emergency_ai`는 모델 이름이나 `none` | 없음 |
 | GET | `/api/domains` | 없음 | `DomainSpec[]` | 없음 |
 | GET | `/api/clients` | 없음 | `SupportPlan[]` | 없음 |
 | GET | `/api/clients/{client_id}/sessions` | 없음 | `SessionView[]` (최근 것이 먼저) | 404 대상자 없음 |
@@ -80,7 +80,7 @@ interface SessionView {
 어느 단계에서든 아래로 갈 수 있다.
 
 - 응급 표현이 확실하면 고정 안내문을 말하고 `escalated`로 닫는다. 긴급(urgent) 알림이 생긴다.
-- 응급 표현이 애매하면 확인 질문을 한다. 대답이 분명한 부정이면 하던 대화로 돌아가고, 아니면 안내문으로 넘어간다.
+- 응급 표현이 애매하거나, 켜 둔 AI 응급 확인(`EMERGENCY_AI=1`)이 의심하면 확인 질문을 한다. 대답이 분명한 부정이면 하던 대화로 돌아가고, 아니면 안내문으로 넘어간다.
 - 대답이 없으면(`no-response`) 한 번 다시 묻고, 두 번째에는 `no_answer`로 닫는다. 주의(watch) 알림이 생긴다.
 - 마무리 질문 전에 종료 버튼을 누르거나 "그만할게요"라고 하면 `stopped`로 닫는다. 그때까지 들은 답은 사실 추출과 변화 규칙에 그대로 쓴다.
 

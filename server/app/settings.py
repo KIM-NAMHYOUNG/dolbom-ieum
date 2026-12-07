@@ -10,6 +10,8 @@ LOCAL_STT_URL = "http://127.0.0.1:8179"
 LOCAL_TTS_URL = "http://127.0.0.1:8094/v1"
 LOCAL_TTS_MODEL = "supertonic-3"
 LOCAL_TTS_VOICE = "F3"
+MONOROUTER_URL = "https://monogpt.kr/api/monorouter/v1/anthropic"
+EMERGENCY_AI_MODEL = "claude-haiku-5-5"
 
 
 def voice_base_url(value: str | None, variable: str) -> str:
@@ -68,6 +70,12 @@ class Settings:
     tts_response_format: str = "wav"
     tts_timeout_s: float = 20.0
 
+    emergency_ai: bool = False
+    emergency_ai_api_key: str | None = None
+    emergency_ai_base_url: str = MONOROUTER_URL
+    emergency_ai_model: str = EMERGENCY_AI_MODEL
+    emergency_ai_timeout_s: float = 3.0
+
     @property
     def streams_speech(self) -> bool:
         return self.tts_provider == "openai_compat" and self.tts_response_format == "mp3"
@@ -93,7 +101,12 @@ class Settings:
             voice_base_url(self.tts_base_url, "TTS_BASE_URL")
             if not self.tts_model.strip() or not self.tts_voice.strip():
                 raise ValueError("TTS_MODEL and TTS_VOICE must be non-empty for openai_compat")
-        for variable, timeout in (("STT_TIMEOUT_S", self.stt_timeout_s), ("TTS_TIMEOUT_S", self.tts_timeout_s)):
+        if self.emergency_ai:
+            if not self.emergency_ai_api_key:
+                raise ValueError("EMERGENCY_AI_API_KEY is required when EMERGENCY_AI=1")
+            voice_base_url(self.emergency_ai_base_url, "EMERGENCY_AI_BASE_URL")
+        for variable, timeout in (("STT_TIMEOUT_S", self.stt_timeout_s), ("TTS_TIMEOUT_S", self.tts_timeout_s),
+                                  ("EMERGENCY_AI_TIMEOUT_S", self.emergency_ai_timeout_s)):
             if not isfinite(timeout) or timeout <= 0:
                 raise ValueError(f"{variable} must be a positive finite number")
         if self.tts_speed is not None and not 0.25 <= self.tts_speed <= 4:
@@ -151,4 +164,9 @@ class Settings:
             tts_speed=float(tts_speed) if tts_speed else None,
             tts_response_format=os.environ.get("TTS_RESPONSE_FORMAT", "wav").strip(),
             tts_timeout_s=float(os.environ.get("TTS_TIMEOUT_S", "20")),
+            emergency_ai=os.environ.get("EMERGENCY_AI") == "1",
+            emergency_ai_api_key=os.environ.get("EMERGENCY_AI_API_KEY", "").strip() or None,
+            emergency_ai_base_url=os.environ.get("EMERGENCY_AI_BASE_URL", "").strip() or MONOROUTER_URL,
+            emergency_ai_model=os.environ.get("EMERGENCY_AI_MODEL", "").strip() or EMERGENCY_AI_MODEL,
+            emergency_ai_timeout_s=float(os.environ.get("EMERGENCY_AI_TIMEOUT_S", "3")),
         )

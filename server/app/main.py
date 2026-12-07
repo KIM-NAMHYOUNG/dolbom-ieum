@@ -39,6 +39,7 @@ from app.io.llm import LLM, build_llm
 from app.io.speech_cache import (EphemeralSpeechCache, PersistentCatalogAudio, SpeechCache, catalog_speech_texts,
                                  persistable_speech_texts, warm_selected_speech)
 from hashlib import sha256
+from app.safety.ai_screen import AIScreen, claude_judge
 from app.safety.emergency import Lexicon
 from app.safety.output_guard import OutputGuard
 from app.store import Store
@@ -81,6 +82,11 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
         data = PROJECT_ROOT / "data"
         application.state.question_bank = load_question_bank(data / "question-references.yaml", application.state.registry)
         lexicon = Lexicon.load(data / "safety" / "lexicon.yaml")
+        ai_screen = AIScreen(claude_judge(
+            api_key=config.emergency_ai_api_key, base_url=config.emergency_ai_base_url,
+            model=config.emergency_ai_model, categories=tuple(lexicon.categories), timeout_s=config.emergency_ai_timeout_s,
+            prompt=(data / "prompts" / "emergency_screen_system.md").read_text(encoding="utf-8").strip(),
+        ), config.emergency_ai_timeout_s) if config.emergency_ai else None
         guard = OutputGuard.load(data / "safety" / "output_guard.yaml")
         dialogue_prompt = (data / "prompts" / "dialogue_system.md").read_text(encoding="utf-8")
         extract_prompt = (data / "prompts" / "extract_system.md").read_text(encoding="utf-8")
@@ -158,6 +164,8 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
                 task.add_done_callback(lambda _: warm_tasks.pop(key, None))
             loop.call_soon_threadsafe(schedule)
         with ExitStack() as resources:
+            if ai_screen is not None:
+                resources.callback(ai_screen.close)
             if application.state.tts_http is not None:
                 resources.callback(application.state.tts_http.close)
             def build_workspace(session_path, draft_path, day):
@@ -181,7 +189,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
                         language_model, extract_prompt, config.max_silences, clock, new_id,
                         prepared_wait_s=config.llm_timeout_s + 0.5, on_prepared=schedule_prepared,
                         question_bank=application.state.question_bank,
-                        on_prompt=schedule_catalog,
+                        on_prompt=schedule_catalog, ai_screen=ai_screen,
                     )
                     calls_database = CallStore(session_database.engine if session_database is not None else None)
                     building.callback(calls_database.close)
@@ -260,7 +268,8 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
     @application.get("/api/health")
     def health(request: Request):
         config: Settings = request.app.state.settings
-        return {"ok": True, "stt": config.stt_provider, "tts": config.tts_provider, "llm": config.llm_provider}
+        return {"ok": True, "stt": config.stt_provider, "tts": config.tts_provider, "llm": config.llm_provider,
+                "emergency_ai": config.emergency_ai_model if config.emergency_ai else "none"}
 
     @application.get("/api/questionnaire")
     def questionnaire(request: Request):

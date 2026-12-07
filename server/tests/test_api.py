@@ -21,7 +21,7 @@ def client():
 def test_health_is_public(client):
     response = client.get("/api/health")
     assert response.status_code == 200
-    assert response.json() == {"ok": True, "stt": "fake", "tts": "fake", "llm": "none"}
+    assert response.json() == {"ok": True, "stt": "fake", "tts": "fake", "llm": "none", "emergency_ai": "none"}
 
 
 @pytest.mark.parametrize("audio_format,mode", [("wav", "buffered"), ("mp3", "stream")])

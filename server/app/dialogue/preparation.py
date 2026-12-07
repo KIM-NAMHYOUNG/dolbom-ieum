@@ -22,6 +22,7 @@ class PreparedReply:
     fingerprint: str
     text: str
     created: float
+    actions: list | None = None
     finished: Event = field(default_factory=Event)
     spoken: tuple[tuple[str, str], ...] | None = None
 

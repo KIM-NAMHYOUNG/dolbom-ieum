@@ -32,7 +32,7 @@ function EvidencePanel({ review, row, close }: { review: InterviewReview; row: I
     </div>
     <div className="srv-evidence-item"><small>선택한 항목</small><h3>{row.label}</h3></div>
     {[row.question, row.answer].map(turn => turn && <div className="srv-turn" key={turn.index}>
-      <div><TurnStamp turn={turn} startedAt={review.started_at} /><strong>{turn.speaker === "ai" ? "돌봄이음" : review.alias}</strong></div>
+      <div><TurnStamp turn={turn} startedAt={review.started_at} /><strong>{turn.speaker === "ai" ? review.channel === "visit" ? "면담자" : "돌봄이음" : review.alias}</strong></div>
       <p>{turn.text}</p>
     </div>)}
   </aside>;
@@ -119,7 +119,7 @@ function ReviewForm({ initial, listHref }: { initial: InterviewReview; listHref:
 
   const approved = review.status === "approved";
   const status = approved ? "승인 완료" : writable ? "검토 중" : "조회";
-  const channel = review.channel === "web" ? "웹 안부 전화" : review.channel === "demo" ? "모의 안부 전화" : "안부 면담";
+  const channel = review.channel === "web" ? "웹 안부 전화" : review.channel === "demo" ? "모의 안부 전화" : review.channel === "visit" ? "대면 면담" : "안부 면담";
   const mutating = busy || confirm;
   return <main className="srv-page">
     <header className="srv-pagehead">

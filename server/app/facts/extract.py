@@ -25,7 +25,8 @@ def legacy_questions(registry: Registry, session: Session) -> dict[int, AgendaIt
 
 
 def extract_facts(llm: LLM, registry: Registry, session: Session,
-                  system_prompt: str, *, asked_items: Mapping[int, AgendaItem] | None = None) -> ExtractionResult:
+                  system_prompt: str, *, asked_items: Mapping[int, AgendaItem] | None = None,
+                  ignored_turn: int | None = None) -> ExtractionResult:
     catalog = [{"domain": domain.id, "label": domain.label,
                 "items": [item.model_dump(mode="json") for item in domain.items]}
                for domain in registry.values()]
@@ -44,6 +45,9 @@ def extract_facts(llm: LLM, registry: Registry, session: Session,
                          if turn.speaker == Speaker.ELDER and is_instruction_answer(turn.text)}
     control_turns = {turn.index for turn in session.turns
                      if turn.speaker == Speaker.ELDER and conversation_intent(turn.text) is not None}
+    # "네, 부탁해요" to a welfare tip says nothing about the person's condition.
+    if ignored_turn is not None:
+        control_turns.add(ignored_turn)
     facts = [fact for fact in result.facts if fact.evidence_turn not in instruction_turns | control_turns]
     # Every actual asked item must remain visible; never infer a value from its question.
     for question, answer in zip(session.turns, session.turns[1:]):

@@ -51,7 +51,7 @@ export default function ContactDetail({ row, clientId, filter, day }: Props) {
 
   return <article className="cl-doc">
     <header className="cl-identity">
-      <span className="cl-channel-icon" aria-hidden="true"><Icon name={isText ? "message" : "phone"} size={21} /></span>
+      <span className="cl-channel-icon" aria-hidden="true"><Icon name={row.channel === "visit" ? "people" : isText ? "message" : "phone"} size={21} /></span>
       <div className="cl-person">
         <h2>{row.alias}</h2>
         <p>{channels[row.channel]}</p>
@@ -60,7 +60,7 @@ export default function ContactDetail({ row, clientId, filter, day }: Props) {
     </header>
 
     <dl className="cl-detail-facts">
-      <div><dt>{scheduled ? "예약 시각" : isText ? "대화 일시" : "통화 일시"}</dt>
+      <div><dt>{scheduled ? "예약 시각" : row.channel === "visit" ? "면담 일시" : isText ? "대화 일시" : "통화 일시"}</dt>
         <dd><time dateTime={when ?? undefined}>{detailWhen(when)}</time></dd></div>
       {details?.scheduledFor && !scheduled && <div><dt>예약 시각</dt>
         <dd><time dateTime={details.scheduledFor}>{detailWhen(details.scheduledFor)}</time></dd></div>}

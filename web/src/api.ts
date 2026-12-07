@@ -105,6 +105,7 @@ export interface SessionView {
   id: string; client_id: string; state: SessionState;
   started_at: string | null; ended_at: string | null;
   turns: Turn[]; awaiting_reply: boolean; alerts: Alert[]; facts: Fact[];
+  interviewer: string | null;
   rejected_facts: number; extraction: Extraction; extraction_note: string | null;
   speech_token?: string;
   asked_questions: { turn_index: number; id: string; version: string; text: string; source_ids: string[] }[];
@@ -160,15 +161,15 @@ function invalid(): never { throw new ApiError(fallback); }
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-function record(value: unknown): Record<string, unknown> { return isRecord(value) ? value : invalid(); }
-function string(value: unknown): string { return typeof value === "string" ? value : invalid(); }
-function number(value: unknown): number { return typeof value === "number" && Number.isFinite(value) ? value : invalid(); }
-function boolean(value: unknown): boolean { return typeof value === "boolean" ? value : invalid(); }
-function nullable<T>(value: unknown, parse: (input: unknown) => T): T | null { return value === null ? null : parse(value); }
-function array<T>(value: unknown, parse: (input: unknown) => T): T[] {
+export function record(value: unknown): Record<string, unknown> { return isRecord(value) ? value : invalid(); }
+export function string(value: unknown): string { return typeof value === "string" ? value : invalid(); }
+export function number(value: unknown): number { return typeof value === "number" && Number.isFinite(value) ? value : invalid(); }
+export function boolean(value: unknown): boolean { return typeof value === "boolean" ? value : invalid(); }
+export function nullable<T>(value: unknown, parse: (input: unknown) => T): T | null { return value === null ? null : parse(value); }
+export function array<T>(value: unknown, parse: (input: unknown) => T): T[] {
   return Array.isArray(value) ? value.map((item: unknown) => parse(item)) : invalid();
 }
-function literal<const T extends string>(value: unknown, options: readonly T[]): T {
+export function literal<const T extends string>(value: unknown, options: readonly T[]): T {
   return options.find((option) => option === value) ?? invalid();
 }
 function scalar(value: unknown): number | boolean | string {
@@ -255,7 +256,7 @@ export function parseSession(input: unknown): SessionView {
     started_at: nullable(v.started_at, string), ended_at: nullable(v.ended_at, string), turns: array(v.turns, parseTurn),
     awaiting_reply: boolean(v.awaiting_reply), alerts: array(v.alerts, parseAlert), facts: array(v.facts, parseFact),
     rejected_facts: number(v.rejected_facts), extraction: literal(v.extraction, ["not_started", "pending", "done", "failed", "skipped"]),
-    extraction_note: nullable(v.extraction_note, string),
+    extraction_note: nullable(v.extraction_note, string), interviewer: nullable(v.interviewer ?? null, string),
     speech_token: v.speech_token === undefined ? undefined : string(v.speech_token),
     asked_questions: v.asked_questions === undefined ? [] : array(v.asked_questions, (input) => {
       const q = record(input); return { turn_index:number(q.turn_index), id:string(q.id),version:string(q.version),
@@ -320,15 +321,17 @@ export type HttpRequest = {
   errorMessages?: Record<number, string>;
   useServerDetail?: boolean;
   acceptDemoChange?: boolean;
+  /** Lets the request finish after the page closes. */
+  keepalive?: boolean;
 };
 let demoRunId: string | null = null;
 let demoChanged = false;
 export function hasDemoChanged(): boolean { return demoChanged; }
-async function send({ path, signal, body, method = "GET", errorMessages, useServerDetail = false, acceptDemoChange = false }: HttpRequest): Promise<Response> {
+async function send({ path, signal, body, method = "GET", errorMessages, useServerDetail = false, acceptDemoChange = false, keepalive = false }: HttpRequest): Promise<Response> {
   if (demoChanged) throw new ApiError("시연 자료가 새로 준비됐어요. 작성 중인 내용을 확인한 뒤 새 시연 화면을 열어 주세요.", 409);
   const multipart = body instanceof FormData;
   const response = await fetch(path, {
-    method, signal, credentials: "same-origin",
+    method, signal, keepalive, credentials: "same-origin",
     headers: { ...(demoRunId === null ? {} : { "X-Demo-Run-Id": demoRunId }),
       ...(body === undefined || multipart ? {} : { "Content-Type": "application/json" }) },
     ...(body === undefined ? {} : { body: multipart ? body : JSON.stringify(body) }),

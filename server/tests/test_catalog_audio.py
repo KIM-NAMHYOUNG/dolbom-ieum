@@ -9,6 +9,7 @@ import wave
 import pytest
 
 from app.domain.registry import load_registry
+from app.domain.welfare import WelfareCatalog
 from app.io.speech_cache import PersistentCatalogAudio, SpeechCache, persistable_speech_texts
 from app.safety.emergency import Lexicon
 from app.settings import LOCAL_TTS_MODEL, LOCAL_TTS_URL, LOCAL_TTS_VOICE, Settings
@@ -24,7 +25,8 @@ def wav():
 
 def test_only_builtin_text_and_matching_voice_survive_a_restart(tmp_path):
     data = Path(__file__).resolve().parents[2] / "data"
-    fixed = persistable_speech_texts(load_registry(data / "domains.yaml"), Lexicon.load(data / "safety/lexicon.yaml"))
+    fixed = persistable_speech_texts(load_registry(data / "domains.yaml"), Lexicon.load(data / "safety/lexicon.yaml"),
+                                     WelfareCatalog.load(data / "welfare.yaml"))
     question = "받으시는 서비스는 마음에 드세요?"
     assert question in fixed
     config = Settings(dev_no_auth=True, tts_provider="openai_compat", tts_base_url=LOCAL_TTS_URL,

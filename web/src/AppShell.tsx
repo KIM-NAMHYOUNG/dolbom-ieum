@@ -1,7 +1,11 @@
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { Icon } from "./icons";
-import { callsLink, clientsLink, recordsLink, type Route } from "./route";
+import AlertStrip from "./AlertStrip";
+import { callsLink, clientsLink, recordsLink, visitLink, type Route } from "./route";
+
+// Elders and volunteers use these screens, and the alert inbox already lists every alert.
+const withoutAlertStrip: Route["kind"][] = ["call", "checkin", "voice", "visit", "report", "staff"];
 
 function currentPage(route: Route) {
   if (route.kind === "review" || route.kind === "report") return "records";
@@ -19,7 +23,9 @@ export default function AppShell({ route, inbox, children }: {
   const links = [
     { id: "calls", label: "통화", title: "통화 현황", href: callsLink(), icon: "phone" },
     { id: "clients", label: "대상자", title: "대상자 관리", href: clientsLink(), icon: "people" },
+    { id: "visit", label: "면담", title: "대면 면담", href: visitLink({ clientId }), icon: "edit" },
     { id: "records", label: "기록", title: "면담 기록", href: recordsLink(), icon: "file" },
+    { id: "process", label: "과정", title: "돌봄 과정", href: "#/process", icon: "list" },
   ];
   const tools = [
     { id: "call", label: "전화 일정", href: "#/call?" + schedule, icon: "calendar" },
@@ -78,6 +84,7 @@ export default function AppShell({ route, inbox, children }: {
       </details>
     </nav>
     <div className="shell-body">
+      {!withoutAlertStrip.includes(route.kind) && <AlertStrip urgentOnly={route.kind !== "home"}/>}
       <div ref={main} className={"shell-main" + (inbox ? " is-inbox" : "")}>{children}</div>
     </div>
   </div>;

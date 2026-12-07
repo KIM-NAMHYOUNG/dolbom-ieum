@@ -9,6 +9,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT / "server"))
 
 from app.domain.registry import load_registry
+from app.domain.welfare import WelfareCatalog
 from app.io import tts
 from app.io.speech_cache import PersistentCatalogAudio, persistable_speech_texts
 from app.safety.emergency import Lexicon
@@ -18,7 +19,8 @@ from app.settings import Settings
 def main() -> None:
     config = Settings.from_env(dev_no_auth=True)
     data = PROJECT / "data"
-    prompts = persistable_speech_texts(load_registry(data / "domains.yaml"), Lexicon.load(data / "safety" / "lexicon.yaml"))
+    prompts = persistable_speech_texts(load_registry(data / "domains.yaml"), Lexicon.load(data / "safety" / "lexicon.yaml"),
+                                       WelfareCatalog.load(data / "welfare.yaml"))
     cache = PersistentCatalogAudio.for_settings(config, PROJECT / ".cache" / "catalog-audio.sqlite3", prompts)
     if cache is None:
         raise SystemExit("Select the local Korean Supertonic F3 voice before preparing call audio.")

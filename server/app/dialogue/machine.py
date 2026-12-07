@@ -10,7 +10,8 @@ from app.safety.emergency import EmergencyHit, Level
 
 @dataclass(frozen=True)
 class AgendaItem:
-    domain: DomainId
+    # None for the welfare tip, which asks nothing about the person's condition.
+    domain: DomainId | None
     question: str
     item: str | None = None
     reason: str = "primary"
@@ -18,6 +19,7 @@ class AgendaItem:
     question_id: str | None = None
     questionnaire_version: str | None = None
     source_ids: tuple[str, ...] = ()
+    welfare_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -151,9 +153,10 @@ def entry(phase: ResumePhase, agenda) -> Say:
     raise DialogueEnded()
 
 
-def stop(phase: ResumePhase) -> tuple[DialogueState, list[Action]]:
-    # By the closing prompt every question has been asked.
-    outcome = SessionState.COMPLETED if isinstance(phase, Closing) else SessionState.STOPPED
+def stop(phase: ResumePhase, agenda) -> tuple[DialogueState, list[Action]]:
+    # By the welfare tip or the closing prompt every question has been asked.
+    asked_all = isinstance(phase, Closing) or (isinstance(phase, Checking) and agenda[phase.cursor].domain is None)
+    outcome = SessionState.COMPLETED if asked_all else SessionState.STOPPED
     return DialogueState(Ended(outcome)), [Say(SayKind.GOODBYE)]
 
 
@@ -172,7 +175,7 @@ def step(state: DialogueState, event: ElderSaid | NoResponse | EndRequested, age
     if isinstance(event, EndRequested):
         if isinstance(phase, Confirming):
             return escalate(phase.category, phase.trigger_quote, f"emergency.{phase.category}.ended")
-        return stop(phase)
+        return stop(phase, agenda)
     if isinstance(event, ElderSaid):
         if isinstance(phase, Confirming):
             if event.hit is not None or not event.negative:
@@ -193,7 +196,7 @@ def step(state: DialogueState, event: ElderSaid | NoResponse | EndRequested, age
                 Say(SayKind.EMERGENCY_CONFIRM, category=event.hit.category)
             ]
         if event.intent == "stop":
-            return stop(phase)
+            return stop(phase, agenda)
         if event.intent in ("repeat", "wait"):
             repeated = entry(phase, agenda)
             return DialogueState(phase, clarified=state.clarified), [replace(

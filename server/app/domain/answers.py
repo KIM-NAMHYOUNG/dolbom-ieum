@@ -26,6 +26,36 @@ def is_uncertain_answer(text: str) -> bool:
     return bool(clauses) and all(UNCERTAIN_STATEMENT.search(part) for part in clauses)
 
 
+_FILLER = (
+    "아이고|어이구|에이|어|음|아|뭐|좀|한번|꼭|그럼|그러면|그거|그건|그것도|그것좀|저는|나는|난|지금은|"
+    "선생님|선생님께|선생님한테|고맙지만|고마운데|고마워요|고맙습니다|감사해요|감사합니다"
+)
+_PLEASE = "(?:줘요?|주세요|주십시오|주시?면(?:좋겠|고맙겠|감사하겠)(?:어요|네요|습니다))"
+_ACCEPT = (
+    "네|예|응|그럼요|그래요?|그러세요|그러죠|그럽시다|그렇게해요|좋(?:아요?|지요?|죠|습니다|겠어요|겠네요)|"
+    "부탁(?:해요?|합니다|할게요|드려요|드립니다|드릴게요)|"
+    f"(?:그렇게)?(?:남겨|알아봐|물어봐|전해|신청해|해){_PLEASE}|"
+    "(?:받고|받아보고|해보고|신청하고)싶(?:어요?|네요|습니다)|(?:받아볼게요|해볼게요|신청할게요)"
+)
+_DECLINE = (
+    "아니|아니요|아니오|아뇨|아니에요|아닙니다|괜찮(?:아요?|습니다)|됐(?:어요?|습니다)|싫(?:어요?|습니다)|"
+    "(?:그런거)?필요(?:는|도)?없(?:어요?|네요|습니다)|안(?:할래요?|받을래요?|해도돼요|남겨도돼요|알아봐줘도돼요)|"
+    "(?:남기지|하지)(?:마요|마세요)|(?:다음에|나중에)(?:요|할게요|해요)?|"
+    "(?:이미|벌써)(?:받고있어요?|하고있어요?|받아요|받았어요?|했어요?|신청했어요?)"
+)
+
+
+def offer_answer(text: str) -> Literal["yes", "no", "unclear"]:
+    """Read a reply to an offer of help. Only a whole yes or no counts. Staff read everything else."""
+    if re.search("[?？]", text):
+        return "unclear"
+    words = re.sub(r"\W+", "", text)
+    for answer, phrases in (("yes", _ACCEPT), ("no", _DECLINE)):
+        if re.fullmatch(f"(?:{_FILLER})*(?:{phrases})(?:{phrases}|{_FILLER})*", words):
+            return answer
+    return "unclear"
+
+
 def conversation_intent(text: str) -> Literal["repeat", "wait", "stop"] | None:
     """Recognize whole conversational requests, never keywords inside a health answer."""
     text = re.sub(r"[.!?。！？,，]+", "", text).strip()

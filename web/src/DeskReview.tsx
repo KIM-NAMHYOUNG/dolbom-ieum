@@ -17,7 +17,7 @@ type UnfinishedReview = {
 const unfinished = new Map<string, UnfinishedReview>();
 
 function Quote({ turn, review }: { turn: Turn; review: InterviewReview }) {
-  const speaker = turn.speaker === "ai" ? "돌봄이음" : review.alias.includes("어르신") ? review.alias : `${review.alias} 어르신`;
+  const speaker = turn.speaker === "ai" ? review.channel === "visit" ? "면담자" : "돌봄이음" : review.alias.includes("어르신") ? review.alias : `${review.alias} 어르신`;
   return <p className="ci-turn"><span><time dateTime={turn.at ?? undefined}>{utteranceStamp(turn.at,review.started_at,turn.index)}</time> · {speaker}</span>{turn.text}</p>;
 }
 export default function DeskReview({ review: initial, listStatus, channelLabel, occurredAt, result, dateNavigation, onSaved }: {

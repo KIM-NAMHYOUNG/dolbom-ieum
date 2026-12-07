@@ -1,0 +1,108 @@
+# 하루에 하나씩 알려 드리는 복지 서비스다. 대상이 되는지는 담당자가 확인한다.
+# say는 어르신께 소리 내어 읽는 말이다. 쉬운 말로 두 문장까지 쓴다.
+# 따라 말하면 응급 표현이 되는 말(119, 약 개수)은 say에 쓰지 않는다.
+# domains가 지원계획의 중점 영역과 겹치면 먼저 알린다. alone은 혼자 사는 분께만 알린다.
+# covered_by에 적은 서비스를 이미 받고 있으면 알리지 않는다. page는 사업 안내의 인쇄 쪽수다.
+source: 2026년 의료·요양 통합돌봄 사업 안내 (보건복지부)
+url: https://www.mohw.go.kr/board.es?act=view&bid=0073&list_no=1489930&mid=a60401000000
+tips:
+  - id: visiting_doctor
+    name: 방문진료
+    say: 병원에 가기 힘드시면 의사 선생님이 집으로 오는 방문진료가 있어요. 진료비는 일부 내셔야 해요.
+    who: 거동이 불편해 병원에 가기 어려운 분
+    cost: 일반 30%, 차상위·의료급여 5%
+    contact: 다니는 의원 또는 행정복지센터
+    page: 88
+    domains: [mobility, pain]
+  - id: health_center_visit
+    name: 보건소 방문건강관리
+    say: 보건소에서 집으로 찾아와 건강을 살펴 주는 서비스가 있어요. 돈은 들지 않아요.
+    who: 건강 관리가 필요한 지역 주민. 65세 이상은 먼저 살핀다
+    cost: 없음
+    contact: 가까운 보건소
+    page: 111
+    domains: [meal, fall_safety, sleep]
+  - id: health_center_device
+    name: AI·IoT 어르신 건강관리
+    say: 보건소에서 손목시계처럼 차는 기기와 혈압계로 여섯 달 동안 건강을 함께 챙겨 드려요. 돈은 들지 않아요.
+    who: 건강 관리가 필요한 65세 이상
+    cost: 없음
+    contact: 가까운 보건소
+    page: 114
+    domains: [mobility, sleep]
+  - id: exercise_class
+    name: 건강백세운동교실
+    say: 경로당이나 복지관에서 여럿이 함께 하는 건강백세 운동교실이 있어요. 누구나 갈 수 있고 돈은 들지 않아요.
+    who: 참여를 바라는 누구나
+    cost: 없음
+    contact: 국민건강보험공단 1577-1000
+    page: 113
+    domains: [mobility, fall_safety, mood]
+  - id: medication_review
+    name: 다제약물관리
+    say: 드시는 약이 많아 헷갈리시면 약사 선생님이 찾아와 약을 함께 살펴봐 드려요. 약은 지금처럼 드시고, 돈은 들지 않아요.
+    who: 만성질환으로 서로 다른 약을 10가지 이상 계속 드시는 건강보험 가입자
+    cost: 없음
+    contact: 국민건강보험공단 1577-1000
+    page: 116
+    domains: [medication]
+  - id: chronic_care
+    name: 일차의료 만성질환관리
+    say: 혈압이나 당뇨로 동네 의원에 다니시면, 의원에서 관리 계획을 세우고 꾸준히 살펴 주는 사업이 있어요. 비용은 일부 내셔야 해요.
+    who: 의원에 다니는 고혈압·당뇨병 환자
+    cost: 20%
+    contact: 다니는 의원
+    page: 99
+    domains: [medication, meal]
+  - id: dementia_center
+    name: 치매안심센터
+    say: 요즘 자꾸 깜빡해서 걱정되시면 치매안심센터에서 상담과 검진을 받으실 수 있어요. 돈은 들지 않아요.
+    who: 지역 주민 누구나
+    cost: 없음
+    contact: 치매상담콜센터 1899-9988
+    page: 96
+    domains: [medication]
+  - id: mental_health_center
+    name: 정신건강복지센터
+    say: 마음이 힘드시면 정신건강복지센터에서 편하게 이야기를 나누실 수 있어요. 돈은 들지 않아요.
+    who: 지역 주민 누구나
+    cost: 없음
+    contact: 가까운 정신건강복지센터 또는 행정복지센터
+    page: 97
+    domains: [mood, sleep]
+  - id: custom_care
+    name: 노인맞춤돌봄서비스
+    say: 혼자 지내기 힘드시면 생활지원사가 찾아와 안부를 살피고 집안일을 돕는 서비스가 있어요. 돈은 들지 않아요.
+    who: 65세 이상 기초생활·차상위·기초연금 수급자 가운데 돌봄이 필요한 분
+    cost: 없음
+    contact: 독거노인종합지원센터 1661-2129
+    page: 130
+    domains: [housework, mood]
+    alone: true
+    covered_by: [가사 지원, 방문 요양]
+  - id: safety_device
+    name: 응급안전안심서비스
+    say: 집에 작은 기계를 달아 두면 불이 났을 때나 응급 단추를 눌렀을 때 소방서로 이어 주는 서비스가 있어요. 돈은 들지 않아요.
+    who: 65세 이상 혼자 사는 분 등 상시 보호가 필요한 분
+    cost: 없음
+    contact: 행정복지센터
+    page: 133
+    domains: [fall_safety]
+    alone: true
+  - id: emergency_care
+    name: 긴급돌봄
+    say: 갑자기 다치시거나 돌봐 주던 분이 못 오시게 되면 잠시 도움을 받는 긴급돌봄이 있어요. 비용은 형편에 따라 달라요.
+    who: 갑작스러운 일로 잠시 돌봄이 필요한 분
+    cost: 기초생활·차상위 없음. 그 밖은 소득에 따라 다름
+    contact: 긴급돌봄 대표번호 1522-0365
+    page: 136
+    domains: [housework, hygiene]
+  - id: home_care_insurance
+    name: 장기요양 재가급여
+    say: 씻기나 집안일이 힘드시면 장기요양보험으로 집에서 도움을 받으실 수 있어요. 먼저 등급을 받아야 하고 비용은 일부 내셔야 해요.
+    who: 65세 이상으로 6개월 넘게 혼자 생활하기 어렵다고 인정된 분
+    cost: 15%
+    contact: 국민건강보험공단 1577-1000
+    page: 119
+    domains: [hygiene, housework]
+    covered_by: [방문 요양]

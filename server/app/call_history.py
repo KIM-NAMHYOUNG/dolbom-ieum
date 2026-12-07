@@ -16,7 +16,7 @@ class HistoryRow(Strict):
     session_id: str | None
     client_id: str
     alias: str
-    channel: Literal["web", "demo", "checkin"]
+    channel: Literal["web", "demo", "checkin", "visit"]
     occurred_at: datetime | None
     state: Literal["scheduled", "queued", "ringing", "in_progress", "completed", "stopped", "escalated", "no_answer", "cancelled"]
     review_status: Literal["pending", "draft", "approved"] | None
@@ -33,7 +33,7 @@ def _row(alias: str, client_id: str, call: CallRecord | None, record: SessionRec
         at = call.started_at or call.scheduled_for or call.created_at
     return HistoryRow(
         call_id=call.id if call else None, session_id=session.id if session else None,
-        client_id=client_id, alias=alias, channel=call.mode if call else "checkin",
+        client_id=client_id, alias=alias, channel=call.mode if call else "visit" if session.interviewer else "checkin",
         occurred_at=at, state=state, review_status=list_review_status(record, registry) if record else None,
     )
 

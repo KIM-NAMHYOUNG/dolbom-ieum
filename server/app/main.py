@@ -24,6 +24,7 @@ from app.dialogue.machine import Say, SayKind
 from app.dialogue.natural_fastpath import fast_acknowledgment_texts
 from app.dialogue.service import CheckinService
 from app.domain.registry import load_registry
+from app.domain.welfare import WelfareCatalog
 from app.draft_api import router as draft_router
 from app.draft_store import DraftStore
 from app.drafts import DraftService
@@ -33,6 +34,9 @@ from app.meetings import MeetingService
 from app.fact_review import router as fact_review_router
 from app.interview_review import router as interview_review_router
 from app.client_api import router as client_router
+from app.care_process import CareProcessStore, load_samples, router as care_process_router
+from app.visits import router as visit_router
+from app.welfare_api import router as welfare_router
 from app.client_plans import ClientPlanService
 from app.plan_store import PlanStore
 from app.io.llm import LLM, build_llm
@@ -55,7 +59,8 @@ from app.questionnaire import load_question_bank
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 WEB_DIST = PROJECT_ROOT / "web" / "dist"
 # Any of these can carry or raise an alert. Starting a conversation stays limited, which bounds them.
-CONVERSATION_TURN = re.compile(r"/api/(?:sessions|calls)/[^/]+/(?:reply|no-response|end|missed|decline)")
+CONVERSATION_TURN = re.compile(r"/api/(?:sessions|calls)/[^/]+/(?:reply|no-response|end|missed|decline)"
+                               r"|/api/visits/[^/]+/(?:answers/\d+|emergency|finish)")
 
 
 class SpeechRequest(BaseModel):
@@ -87,6 +92,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
             model=config.emergency_ai_model, categories=tuple(lexicon.categories), timeout_s=config.emergency_ai_timeout_s,
             prompt=(data / "prompts" / "emergency_screen_system.md").read_text(encoding="utf-8").strip(),
         ), config.emergency_ai_timeout_s) if config.emergency_ai else None
+        welfare = WelfareCatalog.load(data / "welfare.yaml")
         guard = OutputGuard.load(data / "safety" / "output_guard.yaml")
         dialogue_prompt = (data / "prompts" / "dialogue_system.md").read_text(encoding="utf-8")
         extract_prompt = (data / "prompts" / "extract_system.md").read_text(encoding="utf-8")
@@ -94,7 +100,7 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
         dialogue_model = llm if llm is not None else build_llm(config, purpose="dialogue")
         template = TemplatePhraser(lexicon)
         registry = application.state.registry
-        fixed_speech = persistable_speech_texts(registry, lexicon)
+        fixed_speech = persistable_speech_texts(registry, lexicon, welfare)
         persistent_audio = PersistentCatalogAudio.for_settings(config, PROJECT_ROOT / ".cache" / "catalog-audio.sqlite3",
                                                               fixed_speech)
         catalog_questions = catalog_speech_texts(registry)
@@ -189,18 +195,21 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
                         language_model, extract_prompt, config.max_silences, clock, new_id,
                         prepared_wait_s=config.llm_timeout_s + 0.5, on_prepared=schedule_prepared,
                         question_bank=application.state.question_bank,
-                        on_prompt=schedule_catalog, ai_screen=ai_screen,
+                        on_prompt=schedule_catalog, ai_screen=ai_screen, welfare=welfare,
                     )
                     calls_database = CallStore(session_database.engine if session_database is not None else None)
                     building.callback(calls_database.close)
                     calls = CallService(checkin, calls_database, clock, new_id, demo_enabled=config.demo_records)
                     database = DraftStore(draft_path)
                     building.callback(database.close)
+                    care_process = CareProcessStore(session_database.engine if session_database is not None else None,
+                                                    load_samples(data / "demo" / "care_process.yaml"))
+                    building.callback(care_process.close)
                     draft_service = DraftService(store, database, application.state.registry, clock, new_id)
                     meeting_service = MeetingService(draft_service, MeetingStore(database), clock, new_id)
                     bundle = {"store": store, "clientplan_service": clientplans, "service": checkin,
                               "draft_service": draft_service, "meeting_service": meeting_service,
-                              "call_service": calls}
+                              "call_service": calls, "care_process": care_process}
                     # Older workspaces stay open until shutdown, including response/background users.
                     resources.callback(building.pop_all().close)
                     return bundle
@@ -233,6 +242,9 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
     application.include_router(client_router)
     application.include_router(demo_router)
     application.include_router(call_router)
+    application.include_router(visit_router)
+    application.include_router(welfare_router)
+    application.include_router(care_process_router)
     application.add_middleware(DemoRuntimeMiddleware)
     basic = HTTPBasic(auto_error=False)
 
@@ -375,7 +387,8 @@ def create_app(settings: Settings | None = None, llm: LLM | None = None) -> Fast
                 raise HTTPException(status_code=404)
             if asset.is_file():
                 return FileResponse(asset)
-            return FileResponse(WEB_DIST / "index.html")
+            # Assets have hashed names. Without this, a browser keeps opening the previous build.
+            return FileResponse(WEB_DIST / "index.html", headers={"Cache-Control": "no-cache"})
 
     return application
 

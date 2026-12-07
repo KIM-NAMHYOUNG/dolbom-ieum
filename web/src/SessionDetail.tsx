@@ -112,7 +112,7 @@ export default function SessionDetail({ session, alerts, domains, onUpdate, repo
         <summary>전체 대화 {session.turns.length}개 발화</summary>
         <div className="staff-transcript"><ol>
           {session.turns.map((turn) => <li key={turn.index} tabIndex={-1} ref={(element) => { if (element) turnsRef.current.set(turn.index, element); else turnsRef.current.delete(turn.index); }} className={selectedFact?.evidence_turn === turn.index ? "selected-turn" : ""}>
-            <div className="turn-heading"><span>{turn.index}번</span><strong>{turn.speaker === "ai" ? "AI" : "어르신"}</strong></div>
+            <div className="turn-heading"><span>{turn.index}번</span><strong>{turn.speaker === "ai" ? session.interviewer ? "면담자" : "AI" : "어르신"}</strong></div>
             <p><TurnText turn={turn} quote={selectedFact?.evidence_turn === turn.index ? selectedFact.evidence_quote : null} /></p>
           </li>)}
         </ol></div>

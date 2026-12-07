@@ -107,7 +107,9 @@ class DraftService:
             if start <= observation_date(visit.ended_at) <= end:
                 alerts = [self.store.alerts[alert_id] for alert_id in record.alert_ids]
                 source = {
-                    "session": visit.model_dump(mode="json"), "extraction": record.extraction,
+                    # AI calls leave the key out, so drafts made before interviews existed keep their fingerprint.
+                    "session": visit.model_dump(mode="json", exclude=None if visit.interviewer else {"interviewer"}),
+                    "extraction": record.extraction,
                     "facts": [fact.model_dump(mode="json") for fact in record.facts],
                     "alerts": [alert.model_dump(mode="json", exclude={"status"}) for alert in alerts],
                 }

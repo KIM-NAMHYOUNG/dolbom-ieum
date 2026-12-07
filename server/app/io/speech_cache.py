@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from app.domain.registry import Registry
+    from app.domain.welfare import WelfareCatalog
     from app.safety.emergency import Lexicon
     from app.settings import Settings
 
@@ -26,7 +27,7 @@ def catalog_speech_texts(registry: Registry) -> set[str]:
     }
 
 
-def persistable_speech_texts(registry: Registry, lexicon: Lexicon) -> set[str]:
+def persistable_speech_texts(registry: Registry, lexicon: Lexicon, welfare: WelfareCatalog) -> set[str]:
     from app.dialogue.machine import Say, SayKind
     from app.dialogue.phrasing import TemplatePhraser
 
@@ -36,6 +37,7 @@ def persistable_speech_texts(registry: Registry, lexicon: Lexicon) -> set[str]:
         SayKind.GREETING, SayKind.CLOSING, SayKind.GOODBYE, SayKind.NO_ANSWER_GOODBYE, SayKind.WAIT,
     ))
     texts.update(text for category in lexicon.categories.values() for text in (category.confirm, category.guidance))
+    texts.update(tip.spoken for tip in welfare.tips)
     return texts
 
 

@@ -1,0 +1,9 @@
+# 가상 대상자의 돌봄 과정 날짜다. 오늘에서 며칠 전인지로 적어, 언제 시연해도 같은 상태로 보인다.
+# 화면에서 날짜를 저장하면 그 값을 대신 쓴다.
+c001: {applied: 75, surveyed: 71, referred: 70, judged: 55, planned: 40, serviced: 36}
+c002: {applied: 34, surveyed: 30, referred: 29}
+c003: {applied: 12}
+c004: {applied: 3}
+demo-care-01: {applied: 120, surveyed: 116, referred: 115, judged: 108, planned: 98, serviced: 95}
+demo-care-02: {applied: 45, surveyed: 41, referred: 39, judged: 22}
+demo-care-03: {applied: 60, surveyed: 55, referred: 53, judged: 38, planned: 20}

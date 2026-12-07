@@ -19,6 +19,8 @@ export type Route =
   | { kind: "records"; clientId: string | null; filter: RecordFilter; day: string | null }
   | { kind: "review"; sessionId: string | null; clientId: string | null; from: "calls" | "records"; filter: RecordFilter; day: string | null; callFilter: CallFilter; callDay: string | null; returnSessionId?: string }
   | { kind: "report"; sessionId: string | null }
+  | { kind: "visit"; clientId: string | null; sessionId: string | null }
+  | { kind: "process" }
   | { kind: "voice" };
 
 export function parseRoute(hash: string): Route {
@@ -59,6 +61,8 @@ export function parseRoute(hash: string): Route {
       };
     }
     case "/report": return { kind: "report", sessionId: params.get("session") || null };
+    case "/visit": return { kind: "visit", clientId, sessionId };
+    case "/process": return { kind: "process" };
     case "/voice": return { kind: "voice" };
     default: return { kind: "home" };
   }
@@ -115,6 +119,13 @@ export function recordsLink({ clientId, sessionId, from = "records", filter = "a
 
 export function checkinLink(clientId: string): string {
   return `#/checkin?${new URLSearchParams({ client: clientId })}`;
+}
+
+export function visitLink({ clientId, sessionId }: { clientId?: string | null; sessionId?: string } = {}): string {
+  const params = new URLSearchParams();
+  if (clientId) params.set("client", clientId);
+  if (sessionId) params.set("session", sessionId);
+  return params.size ? `#/visit?${params}` : "#/visit";
 }
 
 export function webCallLink(clientId: string): string {

@@ -232,6 +232,8 @@ class Session(Strict):
     started_at: datetime | None = None
     ended_at: datetime | None = None
     turns: list[Turn] = []
+    # Set when a person asked the questions. Their questions are stored as the AI speaker's turns.
+    interviewer: str | None = None
 
 
 FactValue = int | bool | str | None

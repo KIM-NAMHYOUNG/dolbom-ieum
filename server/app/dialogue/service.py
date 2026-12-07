@@ -4,7 +4,10 @@ from hashlib import sha256
 import logging
 
 from app.dialogue import machine
-from app.dialogue.machine import AgendaItem, Checking, Ended, ElderSaid, EndRequested, NoResponse, RaiseAlert, Say, SayKind
+from app.dialogue.machine import (
+    AgendaItem, Checking, Confirming, DialogueEnded, DialogueState, Ended, ElderSaid, EndRequested, NoResponse,
+    RaiseAlert, Say, SayKind,
+)
 from app.domain.answers import conversation_intent, is_unclear_count_answer
 from app.dialogue.planner import plan_agenda
 from app.dialogue.phrasing import TemplatePhraser
@@ -19,7 +22,7 @@ from app.facts.checks import screen
 from app.facts.extract import extract_facts
 from app.io.llm import LLM
 from app.questionnaire import QuestionBank
-from app.safety.emergency import Lexicon
+from app.safety.emergency import EmergencyHit, Lexicon
 from app.store import SessionRecord, Store
 
 SessionView = dict[str, object]
@@ -69,7 +72,8 @@ class CheckinService:
                  prepared_wait_s: float = 30,
                  on_prepared: Callable[[str, tuple[tuple[str, str], ...]], None] | None = None,
                  question_bank: QuestionBank | None = None,
-                 on_prompt: Callable[[tuple[str, ...]], None] | None = None):
+                 on_prompt: Callable[[tuple[str, ...]], None] | None = None,
+                 ai_screen: Callable[[str], EmergencyHit | None] | None = None):
         self.store = store
         self.registry = registry
         self.lexicon = lexicon
@@ -84,6 +88,7 @@ class CheckinService:
         self.on_prepared = on_prepared
         self.question_bank = question_bank
         self.on_prompt = on_prompt
+        self.ai_screen = ai_screen
 
     def _record(self, session_id: str) -> SessionRecord:
         try:
@@ -206,17 +211,23 @@ class CheckinService:
             except Exception:
                 pass
 
-    def _reply_actions(self, record: SessionRecord, text: str):
+    def _emergency_hit(self, dialogue: DialogueState, text: str) -> EmergencyHit | None:
+        hit = self.lexicon.match(text)
+        # Any hit on a confirm answer ends the call, and only the rules may do that.
+        if hit or self.ai_screen is None or isinstance(dialogue.phase, (Confirming, Ended)):
+            return hit
+        return self.ai_screen(text)
+
+    def _reply_actions(self, dialogue: DialogueState, agenda: list[AgendaItem], text: str, hit: EmergencyHit | None):
         unclear = False
-        if isinstance(record.dialogue.phase, Checking):
-            item = record.agenda[record.dialogue.phase.cursor]
+        if isinstance(dialogue.phase, Checking):
+            item = agenda[dialogue.phase.cursor]
             specification = next((entry for entry in self.registry[item.domain].items
                                   if entry.key == item.item), None)
             unclear = bool(specification and specification.kind == "count" and "몇" in item.question
                            and is_unclear_count_answer(text))
-        event = ElderSaid(text, self.lexicon.match(text), self.lexicon.is_negative(text), unclear,
-                          conversation_intent(text))
-        return machine.step(record.dialogue, event, record.agenda, self.max_silences)
+        event = ElderSaid(text, hit, self.lexicon.is_negative(text), unclear, conversation_intent(text))
+        return machine.step(dialogue, event, agenda, self.max_silences)
 
     @staticmethod
     def _reply_fingerprint(record: SessionRecord) -> str:
@@ -232,7 +243,9 @@ class CheckinService:
             with self.store.lock:
                 if not record.session.turns or record.session.turns[-1].index != expected_turn:
                     raise PreparationConflict("질문이 바뀌었어요.")
-                _, actions = self._reply_actions(record, text)
+                dialogue, agenda = record.dialogue, record.agenda
+                if isinstance(dialogue.phase, Ended):
+                    raise DialogueEnded()
                 job, owner = self.preparations.reserve(
                     prepared_id, session_id, self._reply_fingerprint(record), text,
                 )
@@ -241,7 +254,8 @@ class CheckinService:
         if owner:
             spoken = None
             try:
-                spoken = tuple((turn.text, source) for turn, source in self._speak(turns, actions))
+                _, job.actions = self._reply_actions(dialogue, agenda, text, self._emergency_hit(dialogue, text))
+                spoken = tuple((turn.text, source) for turn, source in self._speak(turns, job.actions))
                 if self.on_prepared is not None and self.preparations.matching(
                     job.id, session_id, job.fingerprint, text,
                 ) is job:
@@ -265,11 +279,12 @@ class CheckinService:
             raise InvalidReply("Text must contain 1..500 characters after stripping")
         record = self._locked_record(session_id)
         with record.turn_lock:
+            hit = self._emergency_hit(record.dialogue, text)
             with self.store.lock:
                 prepared = self.preparations.matching(
                     prepared_id, session_id, self._reply_fingerprint(record), text,
                 )
-                state, actions = self._reply_actions(record, text)
+                state, actions = self._reply_actions(record.dialogue, record.agenda, text, hit)
                 checkpoint = self.store.checkpoint(session_id)
                 self._turn(record, Speaker.ELDER, text)
                 record.dialogue = state
@@ -309,6 +324,7 @@ class CheckinService:
             if prepared is not None:
                 prepared.finished.wait(self.prepared_wait_s)
             used = (prepared is not None and prepared.finished.is_set() and prepared.spoken is not None
+                    and prepared.actions == actions
                     and self.preparations.matching(prepared.id, record.session.id,
                                                   prepared.fingerprint, prepared.text) is prepared)
             spoken = ([(Turn(index=len(turns) + index, speaker=Speaker.AI, text=text, at=self.clock()), source)
